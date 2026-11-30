@@ -6,12 +6,13 @@
  */
 import React, { useCallback, useState } from 'react';
 import { useLoader } from '../hooks/useLoader';
-import { View, Text, Linking } from 'react-native';
+import { View, Text } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { THEME } from '../constants/theme';
 import { DocumentPickerField } from '../components/DocumentPickerField';
 import { Button, Card, EmptyState, ErrorState, LoadingState, Pill, Screen, fechaHora, styles as ui, type PillTone, type IconName } from '../components/trust/ui';
-import { getMyDocuments, resubmitDocument } from '../services/trustService';
+import { getMyDocumentLink, getMyDocuments, resubmitDocument } from '../services/trustService';
+import { openFreshLink } from '../utils/openFile';
 import { errorMessage } from '../services/tripService';
 import type { AttachedFile } from '../types/registration';
 import type { DocumentStatus, MyDocumentsDTO, UserDocument } from '../types/trust';
@@ -43,6 +44,21 @@ export const MyDocumentsScreen: React.FC<Props> = ({ onBack }) => {
   const [uploaded, setUploaded] = useState(false);
   const fetcher = useCallback(() => getMyDocuments(), []);
   const { loading, error, load: cargar } = useLoader(fetcher, setData);
+
+  // El enlace se pide al abrir: nunca se usa una URL vencida.
+  const [opening, setOpening] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const abrir = async (id: string, download: boolean) => {
+    setOpening(id);
+    setOpenError(null);
+    try {
+      await openFreshLink(() => getMyDocumentLink(id), { download });
+    } catch (err) {
+      setOpenError(`No se pudo abrir el documento: ${errorMessage(err)}`);
+    } finally {
+      setOpening(null);
+    }
+  };
 
   const enviar = async () => {
     if (!file) { setFileError('Selecciona el nuevo documento (PDF, PNG o JPG).'); return; }
@@ -86,10 +102,11 @@ export const MyDocumentsScreen: React.FC<Props> = ({ onBack }) => {
             </View>
           </View>
         ) : null}
-        {d.viewUrl ? (
-          <Button label="Ver documento" icon="eye-outline" variant="secondary" small style={{ alignSelf: 'flex-start', marginTop: 10 }}
-            onPress={() => Linking.openURL(d.viewUrl as string)} />
-        ) : null}
+        <View style={[ui.row, { marginTop: 10, flexWrap: 'wrap' }]}>
+          <Button label="Ver documento" icon="eye-outline" variant="secondary" small loading={opening === d.id}
+            onPress={() => abrir(d.id, false)} />
+          <Button label="Descargar" icon="download" variant="ghost" small onPress={() => abrir(d.id, true)} />
+        </View>
       </Card>
     );
   };
@@ -105,6 +122,7 @@ export const MyDocumentsScreen: React.FC<Props> = ({ onBack }) => {
     >
       {loading && !data ? <LoadingState /> : null}
       {error ? <ErrorState message={error} onRetry={cargar} /> : null}
+      {openError ? <Text style={ui.fieldError} accessibilityRole="alert">{openError}</Text> : null}
 
       {uploaded ? (
         <Card style={{ backgroundColor: THEME.colors.successBg, borderColor: THEME.colors.successBorder }}>

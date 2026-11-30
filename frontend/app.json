@@ -22,7 +22,16 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "EcoRuta Escolar usa tu ubicación para llenar el punto de salida o llegada de tu ruta.",
+          "locationAlwaysAndWhenInUsePermission": "EcoRuta Escolar usa tu ubicación solo cuando configuras tu ruta.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ]
     ]
   }
 }

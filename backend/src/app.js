@@ -22,6 +22,7 @@ const {
   participantesViaje, calificaciones, misCalificaciones, reportes, contactoEmergencia, misDocumentos, archivos,
 } = require('./modules/confianza/confianza.routes');
 const { admin } = require('./modules/admin/admin.routes');
+const { geo } = require('./modules/geo/geo.routes');
 
 const app = express();
 
@@ -84,6 +85,7 @@ app.use('/api/calificaciones', calificaciones);
 app.use('/api/reportes', reportes);
 app.use('/api/archivos', archivos);
 app.use('/api/admin', admin);
+app.use('/api/geo', geo);
 
 app.use(notFound);
 app.use(errorHandler);

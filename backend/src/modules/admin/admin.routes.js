@@ -5,6 +5,7 @@
  *   GET   /api/admin/resumen                       indicadores (RF-30)
  *   GET   /api/admin/documentos?status=&type=&userId=&q=&from=&to=&order=&page=
  *   GET   /api/admin/documentos/:id                detalle con URL temporal para verlo
+ *   GET   /api/admin/documentos/:id/enlace         URL nueva (10 min) para ver/descargar
  *   PATCH /api/admin/documentos/:id                { action: approve|reject, reason? } (reject exige reason)
  *   GET   /api/admin/reportes?filter=recent|oldest|read|unread|all&reportedUserId=&reason=&q=&page=
  *   GET   /api/admin/reportes/recurrentes          usuarios con 6 o más reportes históricos
@@ -34,6 +35,7 @@ admin.get('/resumen', h(async (_req, res) => res.json(await service.resumen())))
 
 admin.get('/documentos', h(async (req, res) => res.json(await service.listarDocumentos(req.query))));
 admin.get('/documentos/:id', h(async (req, res) => res.json(await service.obtenerDocumento(id(req)))));
+admin.get('/documentos/:id/enlace', h(async (req, res) => res.json(await service.enlaceDocumento(id(req)))));
 admin.patch('/documentos/:id', h(async (req, res) => res.json(await service.revisarDocumento(id(req), req.user.id, req.body))));
 
 admin.get('/reportes', h(async (req, res) => res.json(await service.listarReportes(req.query))));

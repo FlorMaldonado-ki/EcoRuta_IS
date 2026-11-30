@@ -13,7 +13,7 @@ test('normaliza placas: mayúsculas sin espacios, guiones ni puntos', () => {
 
 test('un vehículo válido produce las columnas de la tabla', () => {
   assert.deepEqual(parseVehiculo(valido), {
-    marca: 'Nissan', modelo: 'Versa', color: 'Gris', tipo: 'automovil', anio: 2020,
+    marca: 'Nissan', modelo: 'Versa', color: 'Gris', tipo: 'automovil', anio: 2020, fuera_de_catalogo: false,
     placas: 'PTX1234', capacidad: 5, declaracion_licencia_seguro: true,
   });
 });
@@ -31,7 +31,7 @@ test('en una edición, tipo/marca/modelo/año se envían juntos para validar la 
     (e) => Boolean(e.fields.type && e.fields.brand && e.fields.year && !e.fields.model));
   assert.deepEqual(
     parseVehiculo({ type: 'automovil', brand: 'Nissan', model: 'Sentra', year: 2019 }, { parcial: true }),
-    { marca: 'Nissan', modelo: 'Sentra', tipo: 'automovil', anio: 2019 },
+    { marca: 'Nissan', modelo: 'Sentra', tipo: 'automovil', anio: 2019, fuera_de_catalogo: false },
   );
 });
 
@@ -61,4 +61,16 @@ test('el DTO expone maxSeats = capacidad − 1 (RN-03)', () => {
   assert.equal(dto.plates, 'ABC123');
   assert.equal(dto.type, null); // vehículos registrados antes del catálogo
   assert.equal(dto.year, null);
+});
+
+test('"Otro": marca, modelo y año escritos a mano quedan marcados fuera del catálogo', () => {
+  const manual = { ...valido, brand: ' Peugeot ', model: '208', year: '2019', catalogSource: 'manual' };
+  const cols = parseVehiculo(manual);
+  assert.equal(cols.fuera_de_catalogo, true);
+  assert.equal(cols.marca, 'Peugeot');
+  assert.equal(cols.anio, 2019);
+  assert.throws(() => parseVehiculo({ ...manual, model: 'x' }), (e) => Boolean(e.fields.model));
+  assert.throws(() => parseVehiculo({ ...manual, brand: '--' }), (e) => Boolean(e.fields.brand));
+  assert.throws(() => parseVehiculo({ ...manual, year: '20a9' }), (e) => Boolean(e.fields.year));
+  assert.throws(() => parseVehiculo({ ...manual, catalogSource: 'libre' }), (e) => Boolean(e.fields.catalogSource));
 });

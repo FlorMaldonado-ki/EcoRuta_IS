@@ -46,6 +46,36 @@ const mapServerField = (k: string) => (k === 'licenseAndInsuranceDeclared' ? 'de
 const sortEs = (a: string, b: string) => a.localeCompare(b, 'es', { sensitivity: 'base' });
 const sameText = (a: string, b: string) => a.localeCompare(b, 'es', { sensitivity: 'base' }) === 0;
 
+// "Otro": marca, modelo o año que no están en el catálogo se escriben a mano.
+const OTRO = 'Otro (escribir)';
+const OTRO_ANIO = 'Otro año (escribir)';
+const MIN_YEAR = 1980;
+const MAX_YEAR = new Date().getFullYear() + 1;
+const ALL_YEARS = Array.from({ length: MAX_YEAR - MIN_YEAR + 1 }, (_, i) => MAX_YEAR - i);
+/** Tipos por si el catálogo no carga: el registro manual sigue disponible. */
+const FALLBACK_TYPES: { key: VehicleType; label: string }[] = [
+  { key: 'automovil', label: 'Automóvil' },
+  { key: 'suv', label: 'SUV / Minivan' },
+  { key: 'pickup', label: 'Pickup' },
+];
+const cleanText = (v: string) => v.replace(/\s+/g, ' ').trim();
+function validCustomText(v: string, what: string): string | undefined {
+  const t = cleanText(v);
+  if (!t) return `Escribe ${what}.`;
+  if (t.length < 2) return 'Escribe al menos 2 caracteres.';
+  if (t.length > 50) return 'Máximo 50 caracteres.';
+  if (!/[\p{L}\p{N}]/u.test(t)) return 'Usa letras o números.';
+  return undefined;
+}
+function validCustomYear(v: string): string | undefined {
+  const t = v.trim();
+  if (!t) return 'Escribe el año.';
+  if (!/^\d{4}$/.test(t)) return 'Escribe el año con 4 dígitos (ej. 2018).';
+  const n = Number(t);
+  if (n < MIN_YEAR || n > MAX_YEAR) return `El año debe estar entre ${MIN_YEAR} y ${MAX_YEAR}.`;
+  return undefined;
+}
+
 export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProps> = ({
   currentUser,
   onBack,
@@ -69,6 +99,13 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
   const [year, setYear] = useState<number | null>(null);
+  // "Otro": valores escritos a mano (fuera del catálogo)
+  const [brandCustom, setBrandCustom] = useState(false);
+  const [brandText, setBrandText] = useState('');
+  const [modelCustom, setModelCustom] = useState(false);
+  const [modelText, setModelText] = useState('');
+  const [yearCustom, setYearCustom] = useState(false);
+  const [yearText, setYearText] = useState('');
   const [color, setColor] = useState<string>(COMMON_VEHICLE_COLORS[0].name);
   const [showCustomColorModal, setShowCustomColorModal] = useState(false);
   const [plates, setPlates] = useState('');
@@ -114,10 +151,8 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
   }, []);
 
   // ── Opciones dependientes: tipo → marca → modelo → año ────────────────────
-  const typeLabels = useMemo(() => {
-    const withModels = new Set(catalog?.models.map((m) => m.type));
-    return (catalog?.types ?? []).filter((t) => withModels.has(t.key));
-  }, [catalog]);
+  // Con "Otro" cualquier tipo sirve, aunque el catálogo no tenga modelos de él (o no cargue).
+  const typeLabels = useMemo(() => (catalog?.types?.length ? catalog.types : FALLBACK_TYPES), [catalog]);
 
   const brandOptions = useMemo(() => {
     if (!catalog || !type) return [];
@@ -136,6 +171,8 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
     const entry = catalog?.models.find((m) => m.type === type && m.brand === brand && m.model === model);
     return entry ? [...entry.years].sort((a, b) => b - a) : [];
   }, [catalog, type, brand, model]);
+  // Con modelo escrito a mano no hay años del catálogo: se ofrece todo el rango válido.
+  const yearChoices = modelCustom ? ALL_YEARS : yearOptions;
 
   const clearError = (key: keyof FormErrors) => setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
 
@@ -144,30 +181,61 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
     const next = typeLabels.find((t) => t.label === label)?.key ?? null;
     if (next === type) return;
     setType(next);
+    clearError('type');
+    if (brandCustom) return; // lo escrito a mano no depende del tipo
     const brandStillValid = !!catalog?.models.some((m) => m.type === next && m.brand === brand);
     if (!brandStillValid) setBrand('');
+    if (modelCustom) return;
     const modelStillValid = !!catalog?.models.some((m) => m.type === next && m.brand === brand && m.model === model);
     if (!modelStillValid) {
       setModel('');
-      setYear(null);
+      if (!yearCustom) setYear(null);
     }
-    clearError('type');
   };
 
   const selectBrand = (value: string) => {
-    if (value === brand) return;
+    clearError('brand');
+    if (value === OTRO) {
+      // Marca escrita a mano: el modelo también se escribe y el año se elige de todo el rango.
+      setBrandCustom(true);
+      setModelCustom(true);
+      setBrand('');
+      setModel('');
+      if (year !== null && !ALL_YEARS.includes(year)) setYear(null);
+      return;
+    }
+    if (value === brand && !brandCustom) return;
+    setBrandCustom(false);
+    setModelCustom(false);
     setBrand(value);
     setModel('');
     setYear(null);
-    clearError('brand');
+    setYearCustom(false);
   };
 
   const selectModel = (value: string) => {
-    if (value === model) return;
+    clearError('model');
+    if (value === OTRO) {
+      setModelCustom(true);
+      setModel('');
+      return;
+    }
+    if (value === model && !modelCustom) return;
+    setModelCustom(false);
     setModel(value);
     const years = catalog?.models.find((m) => m.type === type && m.brand === brand && m.model === value)?.years ?? [];
     if (year !== null && !years.includes(year)) setYear(null);
-    clearError('model');
+  };
+
+  const selectYear = (value: string) => {
+    clearError('year');
+    if (value === OTRO_ANIO) {
+      setYearCustom(true);
+      setYear(null);
+      return;
+    }
+    setYearCustom(false);
+    setYear(Number(value));
   };
 
   // ── Modos ─────────────────────────────────────────────────────────────────
@@ -181,9 +249,20 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
         (m) => (!vehicle.type || m.type === vehicle.type) && sameText(m.brand, vehicle.brand) && sameText(m.model, vehicle.model)
       );
       setType(vehicle.type ?? match?.type ?? null);
-      setBrand(match?.brand ?? '');
-      setModel(match?.model ?? '');
-      setYear(vehicle.year && match?.years.includes(vehicle.year) ? vehicle.year : null);
+      const brandInCatalog = !!catalog?.models.some((m) => sameText(m.brand, vehicle.brand));
+      const fromCatalog = !!match && !vehicle.outOfCatalog;
+      // Lo que no está en el catálogo se abre en los campos de "Otro", con lo que ya tenía.
+      const customBrand = !fromCatalog && (vehicle.outOfCatalog === true || !brandInCatalog);
+      setBrandCustom(customBrand);
+      setBrandText(customBrand ? vehicle.brand : '');
+      setBrand(customBrand ? '' : match?.brand ?? catalog?.models.find((m) => sameText(m.brand, vehicle.brand))?.brand ?? '');
+      setModelCustom(!fromCatalog);
+      setModelText(fromCatalog ? '' : vehicle.model);
+      setModel(fromCatalog ? match!.model : '');
+      const yearListed = fromCatalog ? !!vehicle.year && match!.years.includes(vehicle.year) : !!vehicle.year && ALL_YEARS.includes(vehicle.year);
+      setYearCustom(false);
+      setYearText('');
+      setYear(yearListed ? vehicle.year : null);
       setColor(vehicle.color);
       setPlates(vehicle.plates);
       setCapacity(vehicle.capacity);
@@ -193,6 +272,12 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
       setBrand('');
       setModel('');
       setYear(null);
+      setBrandCustom(false);
+      setBrandText('');
+      setModelCustom(false);
+      setModelText('');
+      setYearCustom(false);
+      setYearText('');
       setColor(COMMON_VEHICLE_COLORS[0].name);
       setPlates('');
       setCapacity(5);
@@ -234,10 +319,14 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
     const err: FormErrors = {};
     if (!photoUrl) err.photo = 'Toma tu fotografía de conductor antes de guardar el vehículo.';
     if (!type) err.type = 'Selecciona el tipo de vehículo.';
-    if (!brand) err.brand = 'Selecciona la marca.';
-    if (!model) err.model = 'Selecciona el modelo.';
-    if (year === null) err.year = 'Selecciona el año.';
-    else if (!yearOptions.includes(year)) err.year = 'Ese año no corresponde al modelo seleccionado.';
+    if (brandCustom) err.brand = validCustomText(brandText, 'la marca');
+    else if (!brand) err.brand = 'Selecciona la marca.';
+    if (modelCustom) err.model = validCustomText(modelText, 'el modelo');
+    else if (!model) err.model = 'Selecciona el modelo.';
+    if (yearCustom) err.year = validCustomYear(yearText);
+    else if (year === null) err.year = 'Selecciona el año.';
+    else if (!yearChoices.includes(year)) err.year = 'Ese año no corresponde al modelo seleccionado.';
+    (['brand', 'model', 'year'] as const).forEach((k) => { if (!err[k]) delete err[k]; });
     if (!color) err.color = 'Selecciona el color.';
 
     const clean = normalizePlates(plates);
@@ -264,11 +353,13 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
       return;
     }
 
+    const manual = brandCustom || modelCustom || yearCustom;
     const payload: ApiVehicleRequest = {
       type: type as VehicleType,
-      brand,
-      model,
-      year: year as number,
+      brand: brandCustom ? cleanText(brandText) : brand,
+      model: modelCustom ? cleanText(modelText) : model,
+      year: yearCustom ? Number(yearText.trim()) : (year as number),
+      catalogSource: manual ? 'manual' : 'catalog',
       color,
       plates: normalizePlates(plates),
       capacity,
@@ -354,7 +445,7 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
               {v.brand} {v.model}{v.year ? ` ${v.year}` : ''}
             </Text>
             <Text style={styles.vehicleSubtitle} numberOfLines={1}>
-              {typeLabel(v.type) ?? 'Tipo sin especificar'}
+              {typeLabel(v.type) ?? 'Tipo sin especificar'}{v.outOfCatalog ? ' · Fuera del catálogo' : ''}
             </Text>
           </View>
         </View>
@@ -445,6 +536,97 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
     </>
   );
 
+  /** Tipo → marca → modelo → año, cada uno con su opción "Otro" para escribirlo. */
+  const renderCatalogFields = () => (
+    <>
+      <SelectModalField
+        label="Tipo de vehículo"
+        placeholder="Selecciona el tipo"
+        iconName="car-info"
+        options={typeLabels.map((t) => t.label)}
+        value={typeLabel(type) ?? ''}
+        onSelect={selectType}
+        error={errors.type}
+      />
+      <SelectModalField
+        label="Marca"
+        placeholder={type ? 'Selecciona la marca' : 'Primero elige el tipo'}
+        iconName="factory"
+        options={[...brandOptions, OTRO]}
+        value={brandCustom ? OTRO : brand}
+        onSelect={selectBrand}
+        disabled={!type}
+        error={brandCustom ? undefined : errors.brand}
+      />
+      {brandCustom ? (
+        <InputField
+          label="Escribe la marca"
+          placeholder="Ej. Peugeot"
+          iconName="pencil"
+          value={brandText}
+          onChangeText={(t) => { setBrandText(t.slice(0, 50)); clearError('brand'); }}
+          error={errors.brand}
+          autoCapitalize="words"
+          maxLength={50}
+        />
+      ) : null}
+      {brandCustom ? null : (
+        <SelectModalField
+          label="Modelo"
+          placeholder={brand ? 'Selecciona el modelo' : 'Primero elige la marca'}
+          iconName="car"
+          options={[...modelOptions, OTRO]}
+          value={modelCustom ? OTRO : model}
+          onSelect={selectModel}
+          disabled={!brand}
+          error={modelCustom ? undefined : errors.model}
+        />
+      )}
+      {modelCustom ? (
+        <InputField
+          label="Escribe el modelo"
+          placeholder="Ej. 208 Allure"
+          iconName="pencil"
+          value={modelText}
+          onChangeText={(t) => { setModelText(t.slice(0, 50)); clearError('model'); }}
+          error={errors.model}
+          maxLength={50}
+        />
+      ) : null}
+      <SelectModalField
+        label="Año"
+        placeholder={brand || modelCustom ? 'Selecciona el año' : 'Primero elige el modelo'}
+        iconName="calendar"
+        options={[...yearChoices.map(String), OTRO_ANIO]}
+        value={yearCustom ? OTRO_ANIO : year ? String(year) : ''}
+        onSelect={selectYear}
+        disabled={!(model || modelCustom)}
+        error={yearCustom ? undefined : errors.year}
+      />
+      {yearCustom ? (
+        <InputField
+          label="Escribe el año"
+          placeholder={`Ej. ${MAX_YEAR - 6}`}
+          iconName="calendar-edit"
+          value={yearText}
+          onChangeText={(t) => { setYearText(t.replace(/[^0-9]/g, '').slice(0, 4)); clearError('year'); }}
+          error={errors.year}
+          keyboardType="number-pad"
+          maxLength={4}
+          helperText={`Entre ${MIN_YEAR} y ${MAX_YEAR}.`}
+        />
+      ) : null}
+      {brandCustom || modelCustom || yearCustom ? (
+        <View style={styles.warningBox}>
+          <MaterialCommunityIcons name="information-outline" size={16} color={THEME.colors.warning} />
+          <Text style={styles.warningText}>
+            Lo que escribas a mano se guarda tal cual y queda marcado como «fuera del catálogo».
+          </Text>
+        </View>
+      ) : null}
+    </>
+  );
+
   const renderForm = () => (
     <>
       {renderPhotoCard()}
@@ -452,7 +634,7 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
       <View style={styles.card}>
         <Text style={styles.formTitle}>{editing ? 'Editar vehículo' : 'Registrar vehículo'}</Text>
         <Text style={styles.formSubtitle}>
-          Elige tu vehículo del catálogo en orden: tipo, marca, modelo y año.
+          Elige tu vehículo del catálogo en orden: tipo, marca, modelo y año. Si no aparece, usa «Otro» y escríbelo.
         </Text>
 
         {catalogError ? (
@@ -463,59 +645,22 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
               <Text style={styles.retryText}>Reintentar</Text>
             </TouchableOpacity>
           </View>
+        ) : null}
+        {catalogError ? (
+          renderCatalogFields()
         ) : catalog === null ? (
           <ActivityIndicator style={styles.loader} color={THEME.colors.primary} />
-        ) : catalogEmpty ? (
-          <View style={styles.warningBox}>
-            <MaterialCommunityIcons name="database-alert-outline" size={16} color={THEME.colors.warning} />
-            <Text style={styles.warningText}>
-              El catálogo de vehículos todavía no está disponible. Intenta más tarde o avisa al administrador.
-            </Text>
-          </View>
         ) : (
           <>
-            <SelectModalField
-              label="Tipo de vehículo"
-              placeholder="Selecciona el tipo"
-              iconName="car-info"
-              options={typeLabels.map((t) => t.label)}
-              value={typeLabel(type) ?? ''}
-              onSelect={selectType}
-              error={errors.type}
-            />
-            <SelectModalField
-              label="Marca"
-              placeholder={type ? 'Selecciona la marca' : 'Primero elige el tipo'}
-              iconName="factory"
-              options={brandOptions}
-              value={brand}
-              onSelect={selectBrand}
-              disabled={!type}
-              error={errors.brand}
-            />
-            <SelectModalField
-              label="Modelo"
-              placeholder={brand ? 'Selecciona el modelo' : 'Primero elige la marca'}
-              iconName="car"
-              options={modelOptions}
-              value={model}
-              onSelect={selectModel}
-              disabled={!brand}
-              error={errors.model}
-            />
-            <SelectModalField
-              label="Año"
-              placeholder={model ? 'Selecciona el año' : 'Primero elige el modelo'}
-              iconName="calendar"
-              options={yearOptions.map(String)}
-              value={year ? String(year) : ''}
-              onSelect={(v) => {
-                setYear(Number(v));
-                clearError('year');
-              }}
-              disabled={!model}
-              error={errors.year}
-            />
+            {catalogEmpty ? (
+              <View style={styles.warningBox}>
+                <MaterialCommunityIcons name="database-alert-outline" size={16} color={THEME.colors.warning} />
+                <Text style={styles.warningText}>
+                  El catálogo todavía no está disponible: escribe la marca, el modelo y el año con la opción «Otro».
+                </Text>
+              </View>
+            ) : null}
+            {renderCatalogFields()}
           </>
         )}
 
@@ -635,9 +780,9 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
             <Text style={styles.secondaryBtnText}>Cancelar</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.primaryBtn, styles.saveBtn, (saving || catalogEmpty || !catalog) && styles.btnDisabled]}
+            style={[styles.primaryBtn, styles.saveBtn, (saving || (!catalog && !catalogError)) && styles.btnDisabled]}
             onPress={handleSave}
-            disabled={saving || catalogEmpty || !catalog}
+            disabled={saving || (!catalog && !catalogError)}
             activeOpacity={0.85}
           >
             {saving ? <ActivityIndicator size="small" color={THEME.colors.textInverse} /> : null}

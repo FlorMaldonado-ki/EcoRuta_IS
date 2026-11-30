@@ -20,11 +20,16 @@ const fueraDeCatalogo = () => new ValidationError(
 
 /**
  * Si los datos traen tipo/marca/modelo/año, los valida contra el catálogo y
- * reemplaza marca y modelo por su escritura oficial.
+ * reemplaza marca y modelo por su escritura oficial. Con catalogSource = 'manual'
+ * ("Otro") se aceptan aunque no estén en el catálogo y quedan marcados.
  */
 async function normalizarConCatalogo(datos) {
   if (datos.tipo === undefined) return datos;
   const fila = await repo.buscarEnCatalogo(pool, datos);
+  // Capturado a mano ("Otro"): si resulta que sí está en el catálogo, se usa la escritura oficial.
+  if (datos.fuera_de_catalogo) {
+    return fila ? { ...datos, marca: fila.marca, modelo: fila.modelo, fuera_de_catalogo: false } : datos;
+  }
   if (!fila) throw fueraDeCatalogo();
   return { ...datos, marca: fila.marca, modelo: fila.modelo };
 }

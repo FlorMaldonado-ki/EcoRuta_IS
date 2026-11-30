@@ -5,14 +5,15 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Header } from '../components/Header';
 import { InputField } from '../components/InputField';
 import { SelectModalField } from '../components/SelectModalField';
 import { THEME } from '../constants/theme';
-import { CAMPUS_REFERENCE_POINTS, MORELIA_ZONES } from '../constants/options';
+import { CAMPUS_REFERENCE_POINTS } from '../constants/options';
+import { AddressPicker } from '../components/AddressPicker';
+import { InteractiveMap } from '../components/InteractiveMap';
 import { saveDriverRoute, getDriverRoute } from '../services/tripStorage';
 import type { DriverRoute, TripDirection, Place, UserDTO } from '../types/api';
 
@@ -36,13 +37,12 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
     existingRoute?.campusPoint || 'campus_1'
   );
 
-  // Zona predefinida o personalizada
-  const defaultZone = MORELIA_ZONES[0];
-  const [selectedZoneName, setSelectedZoneName] = useState<string>(
-    existingRoute ? (existingRoute.direction === 'to_campus' ? existingRoute.origin.text : existingRoute.destination.text) : defaultZone.name
+  // Punto exterior (casa, colonia o referencia): siempre con coordenadas reales,
+  // tomadas de la ubicación actual o de una dirección buscada. Sin zonas de prueba.
+  const [exteriorPlace, setExteriorPlace] = useState<Place | null>(
+    existingRoute ? (existingRoute.direction === 'to_campus' ? existingRoute.origin : existingRoute.destination) : null
   );
-  const [customAddress, setCustomAddress] = useState<string>('');
-  const [useCustomAddress, setUseCustomAddress] = useState<boolean>(false);
+  const [placeError, setPlaceError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string>(existingRoute?.notes || '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -52,7 +52,6 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
     CAMPUS_REFERENCE_POINTS[0];
 
   const campusOptions = CAMPUS_REFERENCE_POINTS.map((c) => c.name);
-  const zoneOptions = MORELIA_ZONES.map((z) => z.name);
 
   const handleSelectCampusByName = (name: string) => {
     const found = CAMPUS_REFERENCE_POINTS.find((c) => c.name === name);
@@ -62,26 +61,20 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
   const handleContinue = () => {
     setErrorMsg(null);
 
-    // Resolver coordenadas y texto de la parada exterior
-    let exteriorPlace: Place;
-    if (useCustomAddress) {
-      if (!customAddress.trim()) {
-        setErrorMsg('Por favor especifica la dirección o punto de partida.');
-        return;
-      }
-      exteriorPlace = {
-        text: customAddress.trim(),
-        lat: 19.7025, // Centro de Morelia como fallback representativo
-        lng: -101.1925,
-      };
-    } else {
-      const zone = MORELIA_ZONES.find((z) => z.name === selectedZoneName) || defaultZone;
-      exteriorPlace = {
-        text: zone.name,
-        lat: zone.lat,
-        lng: zone.lng,
-      };
+    setPlaceError(null);
+    const lugarLabel = direction === 'to_campus' ? 'punto de partida' : 'punto de llegada';
+    if (!exteriorPlace) {
+      setPlaceError(`Elige tu ${lugarLabel}: usa tu ubicación actual o busca una dirección.`);
+      setErrorMsg(`Falta tu ${lugarLabel}.`);
+      return;
     }
+    const nombre = exteriorPlace.text.replace(/\s+/g, ' ').trim();
+    if (nombre.length < 3) {
+      setPlaceError('Escribe un nombre o referencia para el punto (al menos 3 caracteres).');
+      setErrorMsg('Revisa el nombre del punto.');
+      return;
+    }
+    const exterior: Place = { ...exteriorPlace, text: nombre };
 
     const campusPlace: Place = {
       text: currentCampus.name,
@@ -89,8 +82,15 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
       lng: currentCampus.lng,
     };
 
-    const origin: Place = direction === 'to_campus' ? exteriorPlace : campusPlace;
-    const destination: Place = direction === 'to_campus' ? campusPlace : exteriorPlace;
+    const origin: Place = direction === 'to_campus' ? exterior : campusPlace;
+    const destination: Place = direction === 'to_campus' ? campusPlace : exterior;
+    // Si cambió el trayecto, los puntos de encuentro anteriores pueden quedar lejos: se vuelven a marcar.
+    const mismoTrayecto = !!existingRoute
+      && existingRoute.direction === direction
+      && existingRoute.campusPoint === selectedCampusKey
+      && existingRoute.origin.lat === origin.lat && existingRoute.origin.lng === origin.lng
+      && existingRoute.destination.lat === destination.lat && existingRoute.destination.lng === destination.lng;
+    const puntos = mismoTrayecto ? existingRoute!.meetingPoints : [];
 
     const newRoute: DriverRoute = {
       id: existingRoute?.id || `route-${Date.now()}`,
@@ -99,8 +99,8 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
       campusPoint: selectedCampusKey as any,
       origin,
       destination,
-      meetingPoints: existingRoute?.meetingPoints || [],
-      isConfigured: (existingRoute?.meetingPoints.length || 0) > 0,
+      meetingPoints: puntos,
+      isConfigured: puntos.length > 0,
       notes: notes.trim(),
       updatedAt: new Date().toISOString(),
     };
@@ -221,48 +221,26 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
             3. {direction === 'to_campus' ? 'Punto de partida' : 'Punto de llegada'}
           </Text>
           <Text style={styles.sectionSubtitle}>
-            Indica tu zona habitual en la ciudad de Morelia
+            {direction === 'to_campus'
+              ? '¿Desde dónde sales? Usa tu ubicación actual o busca la dirección.'
+              : '¿A dónde llegas? Usa tu ubicación actual o busca la dirección.'}
           </Text>
 
-          {!useCustomAddress ? (
-            <>
-              <SelectModalField
-                label="Zona o colonia en Morelia"
-                value={selectedZoneName}
-                options={zoneOptions}
-                onSelect={(val) => setSelectedZoneName(val)}
-                iconName="map-marker"
-              />
-              <TouchableOpacity
-                style={styles.toggleCustomBtn}
-                onPress={() => setUseCustomAddress(true)}
-              >
-                <MaterialCommunityIcons name="pencil" size={16} color={THEME.colors.primary} />
-                <Text style={styles.toggleCustomBtnText}>
-                  Prefiero escribir una dirección o referencia exacta
-                </Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <>
-              <InputField
-                label="Dirección o referencia exacta"
-                value={customAddress}
-                onChangeText={setCustomAddress}
-                placeholder="Ej. Oxxo Av. Camelinas esq. Solidaridad"
-                iconName="map-marker-outline"
-              />
-              <TouchableOpacity
-                style={styles.toggleCustomBtn}
-                onPress={() => setUseCustomAddress(false)}
-              >
-                <MaterialCommunityIcons name="format-list-bulleted" size={16} color={THEME.colors.primary} />
-                <Text style={styles.toggleCustomBtnText}>
-                  Seleccionar de la lista de zonas conocidas
-                </Text>
-              </TouchableOpacity>
-            </>
-          )}
+          <AddressPicker
+            value={exteriorPlace}
+            onChange={(p) => { setExteriorPlace(p); setPlaceError(null); setErrorMsg(null); }}
+            campus={{ lat: currentCampus.lat, lng: currentCampus.lng, name: currentCampus.name }}
+            label={direction === 'to_campus' ? 'Punto de partida' : 'Punto de llegada'}
+            error={placeError}
+          />
+
+          {exteriorPlace ? (
+            <InteractiveMap
+              origin={direction === 'to_campus' ? exteriorPlace : { text: currentCampus.name, lat: currentCampus.lat, lng: currentCampus.lng }}
+              destination={direction === 'to_campus' ? { text: currentCampus.name, lat: currentCampus.lat, lng: currentCampus.lng } : exteriorPlace}
+              height={220}
+            />
+          ) : null}
 
           <InputField
             label="Instrucciones o notas adicionales (Opcional)"

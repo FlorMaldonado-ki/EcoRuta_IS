@@ -3,6 +3,7 @@
  * el menú solo se muestra a administradores, pero la autorización real es del servidor.
  */
 import { apiRequest } from './apiClient';
+import type { FileLink } from '../utils/openFile';
 import type {
   AdminDocumentsPage, AdminSummary, AdminUser, Paged, RecurrentUsersDTO, ReceivedRatingsPage,
   ReportDTO, ReportFilter, ReportStatus, ReportsPage, UserDocument,
@@ -31,6 +32,9 @@ export const getAdminDocuments = (f: DocumentFilters = {}) =>
   apiRequest<AdminDocumentsPage>(`/api/admin/documentos${qs({ ...f })}`);
 
 export const getAdminDocument = (id: string) => apiRequest<UserDocument>(`/api/admin/documentos/${id}`);
+
+/** GET /api/admin/documentos/:id/enlace — enlace nuevo para ver/descargar (se pide al abrir). */
+export const getAdminDocumentLink = (id: string) => apiRequest<FileLink>(`/api/admin/documentos/${id}/enlace`);
 
 export const reviewDocument = (id: string, action: 'approve' | 'reject', reason?: string) =>
   apiRequest<UserDocument>(`/api/admin/documentos/${id}`, { method: 'PATCH', body: { action, ...(reason ? { reason } : {}) } });
