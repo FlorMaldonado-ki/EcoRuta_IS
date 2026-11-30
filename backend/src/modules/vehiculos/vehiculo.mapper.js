@@ -22,6 +22,10 @@ const TIPOS_VEHICULO = { automovil: 'Automóvil', suv: 'SUV / Minivan', pickup: 
 /** Campos que identifican el vehículo en el catálogo: se envían y validan juntos. */
 const CAMPOS_CATALOGO = ['type', 'brand', 'model', 'year'];
 
+/** Origen de marca/modelo/año: del catálogo, o capturados a mano con "Otro". */
+const ORIGENES = ['catalog', 'manual'];
+const MIN_TEXTO_MANUAL = 2;
+
 /**
  * Valida el cuerpo de POST (parcial = false) o PATCH (parcial = true).
  * @returns {Record<string, unknown>} columnas de vehiculo a escribir
@@ -51,6 +55,24 @@ function parseVehiculo(body, { parcial = false } = {}) {
     else cols.anio = anio;
   }
 
+  // "Otro": marca, modelo y/o año escritos a mano (sin validar contra el catálogo).
+  if (body.catalogSource !== undefined && !ORIGENES.includes(body.catalogSource)) {
+    errors.catalogSource = 'Origen del vehículo inválido.';
+  }
+  const manual = body.catalogSource === 'manual';
+  if (manual) {
+    for (const [campo, columna] of [['brand', 'marca'], ['model', 'modelo']]) {
+      if (cols[columna] !== undefined && cols[columna].length < MIN_TEXTO_MANUAL) {
+        errors[campo] = `Escribe al menos ${MIN_TEXTO_MANUAL} caracteres.`;
+      } else if (cols[columna] !== undefined && !/[\p{L}\p{N}]/u.test(cols[columna])) {
+        errors[campo] = 'Usa letras o números.';
+      }
+    }
+    if (body.year !== undefined && !errors.year && !/^\d{4}$/.test(String(body.year).trim())) {
+      errors.year = 'Escribe el año con 4 dígitos.';
+    }
+  }
+
   // En una edición, cambiar cualquiera de estos obliga a mandar los cuatro para validar la combinación.
   if (parcial && CAMPOS_CATALOGO.some((k) => body[k] !== undefined)) {
     for (const k of CAMPOS_CATALOGO) {
@@ -78,6 +100,8 @@ function parseVehiculo(body, { parcial = false } = {}) {
   }
 
   if (Object.keys(errors).length) throw new ValidationError(errors);
+  // Marca de origen: solo cuando vienen los campos del catálogo (alta, o edición de los cuatro).
+  if (cols.tipo !== undefined) cols.fuera_de_catalogo = manual;
   if (parcial && Object.keys(cols).length === 0) throw new ValidationError({}, 'No enviaste ningún cambio.');
   return cols;
 }
@@ -90,6 +114,7 @@ function toVehiculoDTO(row) {
     brand: row.marca,
     model: row.modelo,
     year: row.anio ?? null,
+    outOfCatalog: row.fuera_de_catalogo === true,
     color: row.color,
     plates: row.placas,
     capacity: row.capacidad,

@@ -87,6 +87,13 @@ async function obtenerDocumento(id) {
   return docDTO(fila);
 }
 
+/** GET /api/admin/documentos/:id/enlace — URL nueva para ver/descargar (se pide al abrir el documento). */
+async function enlaceDocumento(id) {
+  const fila = await repo.documento(pool, id);
+  if (!fila) throw new AppError(404, 'DOCUMENTO_NO_ENCONTRADO', 'No encontramos ese documento.');
+  return confianza.enlaceDe(fila);
+}
+
 /** PATCH /api/admin/documentos/:id { action: 'approve' | 'reject', reason? } — solo documentos pendientes. */
 async function revisarDocumento(id, adminId, body = {}) {
   const accion = body.action;
@@ -245,7 +252,7 @@ async function calificacionesDeUsuario(id, query) {
 }
 
 module.exports = {
-  resumen, listarDocumentos, obtenerDocumento, revisarDocumento,
+  resumen, listarDocumentos, obtenerDocumento, enlaceDocumento, revisarDocumento,
   listarReportes, obtenerReporte, actualizarReporte, recurrentes,
   listarUsuarios, obtenerUsuario, cambiarEstadoUsuario, calificacionesDeUsuario,
 };

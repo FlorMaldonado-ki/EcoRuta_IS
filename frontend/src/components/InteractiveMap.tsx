@@ -1,7 +1,7 @@
-import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Platform, Text, TouchableOpacity } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { View, StyleSheet, Platform } from 'react-native';
 import { THEME } from '../constants/theme';
+import { MapWebView } from './MapWebView';
 import type { Place, MeetingPoint } from '../types/api';
 
 export interface InteractiveMapProps {
@@ -31,30 +31,33 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   height = 320,
 }) => {
   const iframeRef = useRef<any>(null);
+  const listensClicks = mode === 'edit_meeting_points' && !!onMapClick;
 
-  // Escuchar mensajes del iframe (Web): clic en el mapa (modo edición) o en un punto de encuentro.
+  /** Mensaje del mapa (iframe en web, WebView en el teléfono): toque en el mapa o en un punto. */
+  const handleData = useCallback((raw: unknown) => {
+    try {
+      const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (listensClicks && data && data.type === 'MAP_CLICK' && data.lat && data.lng) {
+        onMapClick?.({ lat: Number(data.lat), lng: Number(data.lng) });
+      } else if (data && data.type === 'MAP_POINT' && typeof data.id === 'string') {
+        onPointPress?.(data.id);
+      }
+    } catch {
+      // Ignorar mensajes que no son JSON (extensiones del navegador)
+    }
+  }, [listensClicks, onMapClick, onPointPress]);
+
+  // Web: escuchar los mensajes del iframe.
   useEffect(() => {
-    const listensClicks = mode === 'edit_meeting_points' && !!onMapClick;
     if (Platform.OS !== 'web' || (!listensClicks && !onPointPress)) return;
-
     const handleMessage = (event: MessageEvent) => {
       // Solo mensajes de ESTE mapa (puede haber varios en pantalla).
       if (iframeRef.current && event.source !== iframeRef.current.contentWindow) return;
-      try {
-        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-        if (listensClicks && data && data.type === 'MAP_CLICK' && data.lat && data.lng) {
-          onMapClick?.({ lat: Number(data.lat), lng: Number(data.lng) });
-        } else if (data && data.type === 'MAP_POINT' && typeof data.id === 'string') {
-          onPointPress?.(data.id);
-        }
-      } catch {
-        // Ignorar mensajes no JSON de extensiones del navegador
-      }
+      handleData(event.data);
     };
-
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [mode, onMapClick, onPointPress]);
+  }, [listensClicks, onPointPress, handleData]);
 
   // Generar HTML autosuficiente con Leaflet + OpenStreetMap + OSRM
   const generateLeafletHtml = () => {
@@ -111,6 +114,14 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           const selectedId = ${selectedJson};
           const joinPoint = ${joinJson};
           const pointsClickable = ${pointsClickable};
+          // Textos que vienen de usuarios o del buscador: se escapan antes de ponerlos en HTML.
+          const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+          // En el teléfono (WebView) se usa ReactNativeWebView; en la web, el iframe avisa a la página.
+          const send = (msg) => {
+            const txt = JSON.stringify(msg);
+            if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(txt);
+            else window.parent.postMessage(txt, '*');
+          };
 
           // Inicializar mapa centrado en el promedio o en el origen
           const map = L.map('map', { zoomControl: true }).setView([origin.lat, origin.lng], 13);
@@ -139,12 +150,12 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
           const mOrigin = L.marker([origin.lat, origin.lng], { icon: iconOrigin })
             .addTo(map)
-            .bindPopup('<h4>Origen</h4>' + origin.text);
+            .bindPopup('<h4>Origen</h4>' + esc(origin.text));
           bounds.extend([origin.lat, origin.lng]);
 
           const mDest = L.marker([dest.lat, dest.lng], { icon: iconDest })
             .addTo(map)
-            .bindPopup('<h4>Destino</h4>' + dest.text);
+            .bindPopup('<h4>Destino</h4>' + esc(dest.text));
           bounds.extend([dest.lat, dest.lng]);
 
           meetingPoints.forEach((mp, index) => {
@@ -159,10 +170,10 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             });
             const marker = L.marker([mp.lat, mp.lng], { icon: iconMp, zIndexOffset: isSelected ? 1000 : 0 })
               .addTo(map)
-              .bindPopup('<h4>Punto de Encuentro #' + num + (isSelected ? ' · Elegido' : '') + '</h4><b>' + (mp.name || 'Sin nombre') + '</b><br>' + (mp.description || ''));
+              .bindPopup('<h4>Punto de Encuentro #' + num + (isSelected ? ' · Elegido' : '') + '</h4><b>' + esc(mp.name || 'Sin nombre') + '</b><br>' + esc(mp.description || ''));
             if (pointsClickable) {
               marker.on('click', function() {
-                window.parent.postMessage(JSON.stringify({ type: 'MAP_POINT', id: mp.id }), '*');
+                send({ type: 'MAP_POINT', id: mp.id });
               });
             }
             bounds.extend([mp.lat, mp.lng]);
@@ -173,7 +184,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             const iconJoin = L.divIcon({ className: 'custom-div-icon marker-join', html: '★', iconSize: [32, 32], iconAnchor: [16, 16] });
             L.marker([joinPoint.lat, joinPoint.lng], { icon: iconJoin, zIndexOffset: 1000 })
               .addTo(map)
-              .bindPopup('<h4>Tu punto de unión</h4>' + (joinPoint.name || 'Punto propuesto'));
+              .bindPopup('<h4>Tu punto de unión</h4>' + esc(joinPoint.name || 'Punto propuesto'));
             bounds.extend([joinPoint.lat, joinPoint.lng]);
           }
 
@@ -209,12 +220,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           // Escucha de toques/clics sobre el mapa en modo edición
           if (isEditMode) {
             map.on('click', function(e) {
-              const payload = {
-                type: 'MAP_CLICK',
-                lat: e.latlng.lat,
-                lng: e.latlng.lng
-              };
-              window.parent.postMessage(JSON.stringify(payload), '*');
+              send({ type: 'MAP_CLICK', lat: e.latlng.lat, lng: e.latlng.lng });
             });
           }
         </script>
@@ -233,34 +239,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           title="Mapa Interactivo EcoRuta"
         />
       ) : (
-        // Visualizador nativo accesible si no se ejecuta en navegador
-        <View style={styles.nativeFallback}>
-          <MaterialCommunityIcons name="map-marker-path" size={40} color={THEME.colors.primary} />
-          <Text style={styles.nativeFallbackTitle}>Recorrido EcoRuta (Leaflet / OSM)</Text>
-          <Text style={styles.nativeFallbackText}>
-            Origen: {origin.text} → Destino: {destination.text}
-          </Text>
-          <Text style={styles.nativeFallbackSubtext}>
-            {meetingPoints.length} punto(s) de encuentro registrados
-            {joinPoint ? ' · tu punto de unión marcado' : ''}
-          </Text>
-          {mode === 'edit_meeting_points' && (
-            <TouchableOpacity
-              style={styles.nativeSimulateBtn}
-              onPress={() => {
-                // Simulación de interacción geográfica en entorno móvil de prueba
-                const randomOffset = (Math.random() - 0.5) * 0.01;
-                onMapClick?.({
-                  lat: Number((origin.lat + (destination.lat - origin.lat) * 0.5 + randomOffset).toFixed(6)),
-                  lng: Number((origin.lng + (destination.lng - origin.lng) * 0.5 + randomOffset).toFixed(6)),
-                });
-              }}
-            >
-              <MaterialCommunityIcons name="plus-circle" size={18} color="#fff" />
-              <Text style={styles.nativeSimulateText}>Marcar punto en el recorrido</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        // Android / iOS: el mismo mapa Leaflet dentro de un WebView (antes era un recuadro sin mapa).
+        <MapWebView html={generateLeafletHtml()} onMessage={handleData} />
       )}
     </View>
   );
@@ -275,45 +255,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.colors.border,
     marginVertical: 12,
-  },
-  nativeFallback: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16,
-    backgroundColor: '#F8FAFC',
-  },
-  nativeFallbackTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: THEME.colors.primary,
-    marginTop: 8,
-  },
-  nativeFallbackText: {
-    fontSize: 13,
-    color: THEME.colors.textPrimary,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  nativeFallbackSubtext: {
-    fontSize: 12,
-    color: THEME.colors.textSecondary,
-    marginTop: 2,
-  },
-  nativeSimulateBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: THEME.colors.primary,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: THEME.borderRadius.pill,
-    marginTop: 12,
-  },
-  nativeSimulateText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
   },
 });
 

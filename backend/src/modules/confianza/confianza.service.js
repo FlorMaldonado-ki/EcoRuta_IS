@@ -252,6 +252,22 @@ async function misDocumentos(usuarioId) {
   };
 }
 
+/**
+ * GET /api/me/documentos/:id/enlace — URL nueva para ver o descargar MI documento.
+ * La app la pide justo al abrirlo: así nunca usa una URL vencida (duran 10 min).
+ */
+async function enlaceDocumento(usuarioId, documentoId) {
+  const doc = await repo.documentoPorId(pool, documentoId);
+  if (!doc || doc.usuario_id !== usuarioId) throw new AppError(404, 'DOCUMENTO_NO_ENCONTRADO', 'No encontramos ese documento.');
+  return enlaceDe(doc);
+}
+
+/** { url, downloadUrl, expiresAt } de un documento ya autorizado. */
+function enlaceDe(doc) {
+  const { url, expiresAt } = urlDocumento(doc.id, doc.storage_key);
+  return { url, downloadUrl: `${url}&download=1`, expiresAt, mimeType: doc.mime_type, fileName: doc.nombre_archivo };
+}
+
 /** POST /api/me/documentos (multipart "document") — reemplaza un documento rechazado. */
 async function reenviarDocumento(usuarioId, file) {
   if (!file) throw new ValidationError({ document: 'Adjunta el documento (PDF, PNG o JPG).' });
@@ -281,5 +297,5 @@ async function reenviarDocumento(usuarioId, file) {
 module.exports = {
   participantesDeViaje, calificar, editarComentario, eliminarComentario, recibidas, dadas, resumenDeUsuario,
   recibidasDeUsuario, pendientes, marcarRecordatorio, reportar,
-  obtenerContacto, guardarContacto, eliminarContacto, misDocumentos, reenviarDocumento,
+  obtenerContacto, guardarContacto, eliminarContacto, misDocumentos, reenviarDocumento, enlaceDocumento, enlaceDe,
 };

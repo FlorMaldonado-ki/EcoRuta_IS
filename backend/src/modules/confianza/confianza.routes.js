@@ -15,6 +15,7 @@
  *   PUT    /api/me/contacto-emergencia             { name, phone, relationship, relationshipOther? }
  *   DELETE /api/me/contacto-emergencia
  *   GET    /api/me/documentos                      mis documentos y su revisión
+ *   GET    /api/me/documentos/:id/enlace           URL nueva (10 min) para ver/descargar; se pide al abrir
  *   POST   /api/me/documentos                      multipart "document": reenvío tras un rechazo
  *   GET    /api/archivos/documentos/:id?exp=&sig=  archivo (URL firmada temporal, sin header de sesión)
  */
@@ -69,6 +70,7 @@ contactoEmergencia.delete('/', h(async (req, res) => res.json(await service.elim
 const misDocumentos = Router();
 misDocumentos.use(requireAuth);
 misDocumentos.get('/', h(async (req, res) => res.json(await service.misDocumentos(req.user.id))));
+misDocumentos.get('/:id/enlace', h(async (req, res) => res.json(await service.enlaceDocumento(req.user.id, uuid(req.params.id)))));
 misDocumentos.post('/', documentoUsuario, h(async (req, res) => res.status(201).json(await service.reenviarDocumento(req.user.id, req.file))));
 
 // Archivo de un documento: la URL firmada la entrega la API solo al dueño o a un administrador.

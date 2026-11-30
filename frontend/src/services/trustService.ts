@@ -5,6 +5,7 @@
 import { apiRequest } from './apiClient';
 import { appendFile } from './authService';
 import type { AttachedFile } from '../types/registration';
+import type { FileLink } from '../utils/openFile';
 import type {
   CreateRatingRequest, CreateReportRequest, CreateReportResponse, EmergencyContact, EmergencyContactRequest,
   GivenRating, GivenRatingsPage, MyDocumentsDTO, RatingReminder, ReceivedRatingsPage, TripParticipants, UserDocument,
@@ -54,6 +55,10 @@ export const saveEmergencyContact = (data: EmergencyContactRequest) =>
 
 // ── Mis documentos ──────────────────────────────────────────────────────────
 export const getMyDocuments = () => apiRequest<MyDocumentsDTO>('/api/me/documentos');
+
+/** GET /api/me/documentos/:id/enlace — enlace nuevo (10 min); se pide al abrir el documento. */
+export const getMyDocumentLink = (documentId: string) =>
+  apiRequest<FileLink>(`/api/me/documentos/${documentId}/enlace`);
 
 /** POST /api/me/documentos — reemplaza un documento rechazado; queda pendiente de revisión. */
 export function resubmitDocument(file: AttachedFile) {

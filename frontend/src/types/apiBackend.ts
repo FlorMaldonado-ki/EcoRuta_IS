@@ -18,6 +18,8 @@ export type VehicleType = 'automovil' | 'suv' | 'pickup';
 export interface ApiVehicleDTO {
   id: string;
   type: VehicleType | null;    // null en vehículos registrados antes del catálogo
+  /** true = registrado con "Otro" (fuera del catálogo). */
+  outOfCatalog?: boolean;
   brand: string;
   model: string;
   year: number | null;
@@ -31,10 +33,12 @@ export interface ApiVehicleDTO {
 }
 /** POST /api/vehiculos (todos los campos) · PATCH /api/vehiculos/:id (cualquier subconjunto). */
 export interface ApiVehicleRequest {
-  type: VehicleType;           // tipo, marca, modelo y año deben existir juntos en el catálogo
+  type: VehicleType;           // con catalogSource 'catalog', tipo+marca+modelo+año deben existir juntos en el catálogo
   brand: string;
   model: string;
   year: number;
+  /** 'manual' = marca/modelo/año escritos con "Otro" (no se validan contra el catálogo). */
+  catalogSource?: 'catalog' | 'manual';
   color: string;
   plates: string;              // la API la normaliza: "ptx-1234" → "PTX1234"
   capacity: number;

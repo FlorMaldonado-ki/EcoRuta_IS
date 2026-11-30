@@ -1,6 +1,6 @@
 -- =============================================================================
 -- EcoRuta Escolar · Esquema completo para el SQL Editor de Neon
--- Generado por db/build-neon-bundle.js el 2026-11-24T18:13:48.310Z
+-- Generado por db/build-neon-bundle.js el 2026-11-30T05:14:11.122Z
 -- NO EDITAR A MANO: edita db/migrations/ y vuelve a generar con "npm run db:bundle".
 -- Ejecutar UNA sola vez en una base vacía. Es una transacción: si algo falla, no se aplica nada.
 -- =============================================================================
@@ -2794,6 +2794,24 @@ VALUES ('vigencia_comentario_dias', '30'::jsonb,
 ON CONFLICT (clave) DO NOTHING;
 
 INSERT INTO schema_migrations (nombre, checksum) VALUES ('015_confianza_admin.sql', 'bd83ce6179d66f9616f617066061ae75c1470778ed7516998c6b92c5ee3c2494');
+
+-- >>>>>>>>>>>>>>>>>>>> 016_vehiculo_fuera_catalogo.sql >>>>>>>>>>>>>>>>>>>>
+-- =============================================================================
+-- EcoRuta Escolar · Migración 016 · Vehículos fuera del catálogo
+-- -----------------------------------------------------------------------------
+-- El registro de vehículos permite "Otro" en marca, modelo y año para autos que
+-- no vienen en el catálogo (marcas sin datos en NHTSA vPIC, versiones solo de
+-- México). Esos vehículos se marcan para que el administrador los distinga.
+-- Solo agrega una columna con valor por omisión; no modifica datos existentes.
+-- =============================================================================
+
+ALTER TABLE vehiculo
+  ADD COLUMN fuera_de_catalogo BOOLEAN NOT NULL DEFAULT false;
+
+COMMENT ON COLUMN vehiculo.fuera_de_catalogo IS
+  'true = marca/modelo/año capturados a mano ("Otro"); no se validaron contra catalogo_vehiculo.';
+
+INSERT INTO schema_migrations (nombre, checksum) VALUES ('016_vehiculo_fuera_catalogo.sql', '1ef129739e70441ab76ddcae45e7fd8e370548e8010048fc073892e671c9391b');
 
 COMMIT;
 

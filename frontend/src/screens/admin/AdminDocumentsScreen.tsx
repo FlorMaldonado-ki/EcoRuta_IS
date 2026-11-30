@@ -6,13 +6,14 @@
  */
 import React, { useCallback, useState } from 'react';
 import { useLoader } from '../../hooks/useLoader';
-import { View, Text, TextInput, TouchableOpacity, Image, Linking, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Image, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { THEME } from '../../constants/theme';
 import { DriverAvatar } from '../../components/DriverAvatar';
 import { Button, Card, Chips, EmptyState, ErrorState, LoadingState, Pill, Screen, Sheet, fechaHora, styles as ui } from '../../components/trust/ui';
 import { DOC_STATUS, DOC_TYPE_ICON } from '../MyDocumentsScreen';
-import { getAdminDocuments, reviewDocument } from '../../services/adminService';
+import { getAdminDocumentLink, getAdminDocuments, reviewDocument } from '../../services/adminService';
+import { openFreshLink } from '../../utils/openFile';
 import { errorMessage } from '../../services/tripService';
 import { confirmAction } from '../../utils/notify';
 import type { UserDocument } from '../../types/trust';
@@ -175,6 +176,16 @@ const DocumentReview: React.FC<ReviewProps & { document: UserDocument }> = ({ do
   const st = DOC_STATUS[d.status];
   const esImagen = d.mimeType.startsWith('image/');
 
+  // Cada vez que se abre o descarga se pide un enlace nuevo (los firmados duran 10 min).
+  const abrirArchivo = async (download: boolean) => {
+    setError(null);
+    try {
+      await openFreshLink(() => getAdminDocumentLink(d.id), { download });
+    } catch (err) {
+      setError(`No se pudo abrir el archivo: ${errorMessage(err)}`);
+    }
+  };
+
   const revisar = async (action: 'approve' | 'reject') => {
     if (action === 'reject' && reason.trim().length < 5) {
       setError('Explica al usuario por qué se rechaza (mínimo 5 caracteres).');
@@ -228,16 +239,12 @@ const DocumentReview: React.FC<ReviewProps & { document: UserDocument }> = ({ do
         </View>
       ) : null}
 
-      {esImagen && d.viewUrl ? (
-        <Image source={{ uri: d.viewUrl }} style={s.preview} resizeMode="contain" accessibilityLabel={`Vista previa de ${d.fileName}`} />
-      ) : null}
-      {d.viewUrl ? (
-        <View style={[ui.row, { flexWrap: 'wrap' }]}>
-          <Button label={esImagen ? 'Abrir en grande' : 'Abrir PDF'} icon="open-in-new" variant="secondary" small onPress={() => Linking.openURL(d.viewUrl as string)} />
-          <Button label="Descargar" icon="download" variant="ghost" small onPress={() => Linking.openURL(`${d.viewUrl}&download=1`)} />
-        </View>
-      ) : null}
-      <Text style={ui.small}>El enlace del archivo dura 10 minutos; si vence, vuelve a abrir este documento.</Text>
+      {esImagen ? <FreshPreview documentId={d.id} fileName={d.fileName} /> : null}
+      <View style={[ui.row, { flexWrap: 'wrap' }]}>
+        <Button label={esImagen ? 'Abrir en grande' : 'Abrir PDF'} icon="open-in-new" variant="secondary" small
+          onPress={() => abrirArchivo(false)} />
+        <Button label="Descargar" icon="download" variant="ghost" small onPress={() => abrirArchivo(true)} />
+      </View>
 
       {rejecting ? (
         <View>
@@ -257,6 +264,32 @@ const DocumentReview: React.FC<ReviewProps & { document: UserDocument }> = ({ do
       {error ? <Text style={ui.fieldError} accessibilityRole="alert">{error}</Text> : null}
     </Sheet>
   );
+};
+
+/**
+ * Vista previa de una imagen con enlace recién pedido. Si la imagen deja de
+ * cargar (el enlace venció con la ventana abierta), pide otro una vez.
+ */
+const FreshPreview: React.FC<{ documentId: string; fileName: string }> = ({ documentId, fileName }) => {
+  const [intento, setIntento] = useState(0);
+  const [url, setUrl] = useState<string | null>(null);
+  const fetcher = useCallback(
+    () => getAdminDocumentLink(documentId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `intento` fuerza pedir otro enlace
+    [documentId, intento],
+  );
+  const { loading, error } = useLoader(fetcher, (l) => setUrl(l.url));
+  if (error) return <Text style={ui.fieldError}>No se pudo cargar la vista previa: {error}</Text>;
+  if (loading && !url) return <LoadingState label="Cargando vista previa…" />;
+  return url ? (
+    <Image
+      source={{ uri: url }}
+      style={s.preview}
+      resizeMode="contain"
+      accessibilityLabel={`Vista previa de ${fileName}`}
+      onError={() => { if (intento < 1) setIntento((n) => n + 1); }}
+    />
+  ) : null;
 };
 
 const s = StyleSheet.create({

@@ -1,7 +1,7 @@
 'use strict';
 /** SQL del módulo Vehículos. Único lugar que escribe en la tabla vehiculo (RNF-15). */
 
-const COLUMNAS = `id, usuario_id, tipo, marca, modelo, anio, color, placas, capacidad,
+const COLUMNAS = `id, usuario_id, tipo, marca, modelo, anio, fuera_de_catalogo, color, placas, capacidad,
   declaracion_licencia_seguro, activo, creado_en, actualizado_en`;
 
 async function listarPorUsuario(db, usuarioId, { incluirInactivos = false } = {}) {
@@ -27,15 +27,15 @@ async function buscarPorPlacas(db, usuarioId, placas) {
 
 async function insertar(db, usuarioId, v) {
   const { rows } = await db.query(
-    `INSERT INTO vehiculo (usuario_id, tipo, marca, modelo, anio, color, placas, capacidad, declaracion_licencia_seguro)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    `INSERT INTO vehiculo (usuario_id, tipo, marca, modelo, anio, color, placas, capacidad, declaracion_licencia_seguro, fuera_de_catalogo)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING ${COLUMNAS}`,
-    [usuarioId, v.tipo, v.marca, v.modelo, v.anio, v.color, v.placas, v.capacidad, v.declaracion_licencia_seguro],
+    [usuarioId, v.tipo, v.marca, v.modelo, v.anio, v.color, v.placas, v.capacidad, v.declaracion_licencia_seguro, v.fuera_de_catalogo === true],
   );
   return rows[0];
 }
 
-const EDITABLES = ['tipo', 'marca', 'modelo', 'anio', 'color', 'placas', 'capacidad', 'declaracion_licencia_seguro', 'activo'];
+const EDITABLES = ['tipo', 'marca', 'modelo', 'anio', 'fuera_de_catalogo', 'color', 'placas', 'capacidad', 'declaracion_licencia_seguro', 'activo'];
 
 /** UPDATE parcial con lista blanca de columnas. Devuelve la fila o null si no es del usuario. */
 async function actualizar(db, id, usuarioId, cambios) {
