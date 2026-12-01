@@ -1,10 +1,11 @@
 /**
- * Selector de hora tipo reloj: el usuario toca la hora, los minutos (de 5 en 5)
- * y a. m./p. m.; nunca escribe. Devuelve la hora en formato "HH:MM" (24 h),
- * el mismo que ya usaba el formulario, así las validaciones no cambian.
+ * Selector de hora con ruedas (como el de la alarma del teléfono): hora,
+ * minutos y a. m./p. m. se deslizan con el dedo; el usuario nunca escribe.
+ * Devuelve la hora en formato "HH:MM" (24 h), el mismo que ya usaba el
+ * formulario, así las validaciones no cambian.
  *
  * Si se da `minDateTime` (por ejemplo, ahora + 30 min cuando el viaje es hoy),
- * las horas anteriores aparecen deshabilitadas.
+ * las horas anteriores se ven en gris y «Listo» avisa que no están disponibles.
  * Funciona igual en Android, iOS y web (sin librerías nativas).
  */
 import React, { useState } from 'react';
@@ -12,6 +13,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { THEME } from '../constants/theme';
 import { Button, Sheet } from './trust/ui';
+import { WheelColumn, WHEEL_ITEM_H, type WheelItem } from './WheelColumn';
 
 interface Props {
   label: string;
@@ -25,7 +27,7 @@ interface Props {
 }
 
 const HORAS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-const MINUTOS = Array.from({ length: 12 }, (_, i) => i * 5);
+const MINUTOS = Array.from({ length: 60 }, (_, i) => i);
 const dos = (n: number) => String(n).padStart(2, '0');
 
 /** "HH:MM" → { h12, m, pm } */
@@ -46,10 +48,9 @@ export function formatHora(hhmm: string) {
 
 export const TimePickerField: React.FC<Props> = ({ label, value, onChange, minDateTime = null, selectedDate = null }) => {
   const [open, setOpen] = useState(false);
-  const inicial = partes(value) ?? { h12: 7, m: 30, pm: false };
-  const [h12, setH12] = useState(inicial.h12);
-  const [min, setMin] = useState(inicial.m - (inicial.m % 5));
-  const [pm, setPm] = useState(inicial.pm);
+  const [h12, setH12] = useState(7);
+  const [min, setMin] = useState(30);
+  const [pm, setPm] = useState(false);
 
   /** ¿La hora h24:mm del día seleccionado ya no se permite? */
   const bloqueada = (h24: number, mm: number) => {
@@ -58,18 +59,26 @@ export const TimePickerField: React.FC<Props> = ({ label, value, onChange, minDa
     t.setHours(h24, mm, 0, 0);
     return t.getTime() < minDateTime.getTime();
   };
-  const horaBloqueada = (h: number, esPm: boolean) => MINUTOS.every((mm) => bloqueada(a24(h, esPm), mm));
 
   const abrir = () => {
-    const p = partes(value) ?? inicial;
+    const p = partes(value) ?? { h12: 7, m: 30, pm: false };
     setH12(p.h12);
-    setMin(p.m - (p.m % 5));
+    setMin(p.m);
     setPm(p.pm);
     setOpen(true);
   };
 
   const elegido = `${dos(a24(h12, pm))}:${dos(min)}`;
   const elegidoInvalido = bloqueada(a24(h12, pm), min);
+
+  const itemsHora: WheelItem[] = HORAS.map((h) => ({
+    key: `h${h}`, label: String(h), disabled: MINUTOS.every((mm) => bloqueada(a24(h, pm), mm)),
+  }));
+  const itemsMin: WheelItem[] = MINUTOS.map((mm) => ({ key: `m${mm}`, label: dos(mm), disabled: bloqueada(a24(h12, pm), mm) }));
+  const itemsAmPm: WheelItem[] = [
+    { key: 'am', label: 'a. m.', disabled: HORAS.every((h) => MINUTOS.every((mm) => bloqueada(a24(h, false), mm))) },
+    { key: 'pm', label: 'p. m.' },
+  ];
 
   return (
     <View style={s.wrap}>
@@ -100,66 +109,36 @@ export const TimePickerField: React.FC<Props> = ({ label, value, onChange, minDa
           />
         )}
       >
-        <Text style={s.preview} accessibilityLiveRegion="polite">{formatHora(elegido)}</Text>
-
-        <View style={s.ampm}>
-          {[false, true].map((esPm) => (
-            <TouchableOpacity
-              key={esPm ? 'pm' : 'am'}
-              style={[s.ampmBtn, pm === esPm && s.chipOn]}
-              onPress={() => setPm(esPm)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: pm === esPm }}
-            >
-              <Text style={[s.ampmText, pm === esPm && s.chipTextOn]}>{esPm ? 'p. m.' : 'a. m.'}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <Text style={s.group}>Hora</Text>
-        <View style={s.grid}>
-          {HORAS.map((h) => {
-            const off = horaBloqueada(h, pm);
-            const on = h === h12;
-            return (
-              <TouchableOpacity
-                key={h}
-                style={[s.chip, on && s.chipOn, off && s.chipOff]}
-                onPress={() => setH12(h)}
-                disabled={off}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on, disabled: off }}
-                accessibilityLabel={`${h} ${pm ? 'p. m.' : 'a. m.'}`}
-              >
-                <Text style={[s.chipText, on && s.chipTextOn, off && s.chipTextOff]}>{h}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <Text style={s.group}>Minutos</Text>
-        <View style={s.grid}>
-          {MINUTOS.map((mm) => {
-            const off = bloqueada(a24(h12, pm), mm);
-            const on = mm === min;
-            return (
-              <TouchableOpacity
-                key={mm}
-                style={[s.chip, on && s.chipOn, off && s.chipOff]}
-                onPress={() => setMin(mm)}
-                disabled={off}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on, disabled: off }}
-                accessibilityLabel={`${mm} minutos`}
-              >
-                <Text style={[s.chipText, on && s.chipTextOn, off && s.chipTextOff]}>:{dos(mm)}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        {minDateTime && selectedDate ? (
-          <Text style={s.hint}>Las horas en gris ya no están disponibles para este día.</Text>
+        {open ? (
+          <View style={s.wheels}>
+            {/* Franja de la opción elegida, detrás de las ruedas */}
+            <View pointerEvents="none" style={s.band} />
+            <WheelColumn
+              accessibilityLabel="Hora"
+              items={itemsHora}
+              selectedIndex={HORAS.indexOf(h12)}
+              onChange={(i) => setH12(HORAS[i])}
+            />
+            <Text style={s.colon}>:</Text>
+            <WheelColumn
+              accessibilityLabel="Minutos"
+              items={itemsMin}
+              selectedIndex={min}
+              onChange={(i) => setMin(MINUTOS[i])}
+            />
+            <WheelColumn
+              accessibilityLabel="a. m. o p. m."
+              width={92}
+              items={itemsAmPm}
+              selectedIndex={pm ? 1 : 0}
+              onChange={(i) => setPm(i === 1)}
+            />
+          </View>
         ) : null}
+        <Text style={s.hint}>
+          Desliza cada rueda o toca un número.
+          {minDateTime && selectedDate ? ' Las horas en gris ya no están disponibles para este día.' : ''}
+        </Text>
       </Sheet>
     </View>
   );
@@ -174,23 +153,11 @@ const s = StyleSheet.create({
   },
   fieldText: { flex: 1, fontSize: 16, fontWeight: '700', color: THEME.colors.textPrimary },
   placeholder: { color: THEME.colors.textSecondary, fontWeight: '400' },
-  preview: { fontSize: 34, fontWeight: '800', color: THEME.colors.primary, textAlign: 'center', marginBottom: 12 },
-  ampm: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  ampmBtn: {
-    flex: 1, paddingVertical: 10, borderRadius: THEME.borderRadius.md, borderWidth: 1.5,
-    borderColor: THEME.colors.border, alignItems: 'center', backgroundColor: THEME.colors.surfaceAlt,
+  wheels: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 4, marginVertical: 6 },
+  band: {
+    position: 'absolute', left: 0, right: 0, height: WHEEL_ITEM_H, top: WHEEL_ITEM_H * 2,
+    borderRadius: 12, backgroundColor: THEME.colors.primarySoft, borderWidth: 1, borderColor: THEME.colors.border,
   },
-  ampmText: { fontSize: 15, fontWeight: '700', color: THEME.colors.textPrimary },
-  group: { fontSize: 13, fontWeight: '700', color: THEME.colors.textSecondary, marginBottom: 8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  chip: {
-    width: '22%', paddingVertical: 10, borderRadius: THEME.borderRadius.md, borderWidth: 1.5,
-    borderColor: THEME.colors.border, alignItems: 'center', backgroundColor: THEME.colors.surfaceAlt,
-  },
-  chipOn: { backgroundColor: THEME.colors.primary, borderColor: THEME.colors.primary },
-  chipOff: { opacity: 0.35 },
-  chipText: { fontSize: 15, fontWeight: '700', color: THEME.colors.textPrimary },
-  chipTextOn: { color: '#fff' },
-  chipTextOff: { color: THEME.colors.textSecondary },
-  hint: { fontSize: 12, color: THEME.colors.textSecondary, textAlign: 'center' },
+  colon: { fontSize: 24, fontWeight: '700', color: THEME.colors.textPrimary, marginHorizontal: -4 },
+  hint: { fontSize: 12, color: THEME.colors.textSecondary, textAlign: 'center', marginTop: 6 },
 });
