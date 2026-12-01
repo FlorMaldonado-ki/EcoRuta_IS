@@ -25,6 +25,8 @@ import { MyDocumentsScreen } from './MyDocumentsScreen';
 import { EmergencyContactScreen } from './EmergencyContactScreen';
 import { AdminPanelScreen } from './admin/AdminPanelScreen';
 import { LiveTripScreen } from './LiveTripScreen';
+import { UserProfileScreen } from './UserProfileScreen';
+import type { PersonRef } from '../types/trust';
 import { ActiveTripBanner } from '../components/ActiveTripBanner';
 import { RatingReminderBanner } from '../components/trust/RatingReminderBanner';
 import { THEME } from '../constants/theme';
@@ -56,7 +58,8 @@ type ActiveScreen =
   | 'my_documents'
   | 'emergency_contact'
   | 'admin'
-  | 'live_trip';
+  | 'live_trip'
+  | 'user_profile';
 
 /** Pantalla a la que lleva cada sección con insignia. */
 const SECTION_SCREEN: Record<NotifSection, ActiveScreen> = {
@@ -95,6 +98,8 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
   // RF-31 · viaje en curso que se está siguiendo y a dónde regresar
   const [liveTrip, setLiveTrip] = useState<TripDTO | null>(null);
   const [liveReturnTo, setLiveReturnTo] = useState<ActiveScreen>('my_trips');
+  // Perfil de la otra persona de un viaje finalizado (se vuelve al detalle de ese viaje)
+  const [profileTarget, setProfileTarget] = useState<{ tripId: string; user: PersonRef; role: 'driver' | 'passenger' } | null>(null);
   const { unread: unreadCount, openCenter, badges, markSectionSeen, registerNavigator } = useNotifications();
 
   // Al volver al inicio se refresca el total (la primera carga la hace ImpactProvider).
@@ -189,6 +194,18 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
     );
   }
 
+  if (activeScreen === 'user_profile' && profileTarget) {
+    return (
+      <UserProfileScreen
+        key={`${profileTarget.tripId}:${profileTarget.user.id}`}
+        tripId={profileTarget.tripId}
+        person={profileTarget.user}
+        role={profileTarget.role}
+        onBack={() => navigate(selectedTrip ? 'trip_detail' : detailReturnTo)}
+      />
+    );
+  }
+
   if (activeScreen === 'trip_detail' && selectedTrip) {
     return (
       <TripDetailScreen
@@ -198,6 +215,10 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
         onTripUpdated={(updatedTrip) => setSelectedTrip(updatedTrip)}
         onEditTrip={(t) => startEditing(t, 'trip_detail')}
         onOpenLive={(t) => openLive(t, 'trip_detail')}
+        onOpenProfile={(u, role) => {
+          setProfileTarget({ tripId: selectedTrip.id, user: u, role });
+          setActiveScreen('user_profile');
+        }}
       />
     );
   }

@@ -125,6 +125,7 @@ const AdminDashboard: React.FC<{
           <Card>
             <Stat icon="car-multiple" label="Viajes finalizados" value={`${summary.trips.finished} de ${summary.trips.total}`} />
             <Stat icon="calendar-arrow-right" label="Viajes publicados por salir" value={String(summary.trips.published)} />
+            <Stat icon="ticket-confirmation-outline" label="Reservas confirmadas" value={String(summary.reservations?.confirmed ?? 0)} />
             <Stat icon="leaf" label="CO₂ ahorrado por la comunidad" value={formatKg(summary.co2SavedKg)} />
             <Stat icon="star-outline" label="Calificación promedio"
               value={summary.ratings.average !== null ? `${summary.ratings.average.toFixed(2)} ★ (${summary.ratings.count})` : 'Sin calificaciones'} />

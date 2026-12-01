@@ -3,6 +3,7 @@
  * Rutas del módulo Confianza y seguridad (3.1.5).
  *
  *   GET    /api/viajes/:viajeId/participantes      a quién puedo calificar o reportar en ese viaje
+ *   GET    /api/viajes/:viajeId/participantes/:usuarioId  perfil de la otra persona (viaje finalizado)
  *   POST   /api/calificaciones                     { tripId, ratedUserId, score 1-5, comment? } → 201 (definitiva)
  *   PATCH  /api/calificaciones/:id/comentario      { comment } solo el autor; la puntuación no cambia
  *   DELETE /api/calificaciones/:id/comentario      solo el autor; la calificación se conserva
@@ -40,6 +41,8 @@ const participantesViaje = Router({ mergeParams: true });
 participantesViaje.use(requireAuth);
 participantesViaje.get('/', h(async (req, res) =>
   res.json(await service.participantesDeViaje(uuid(req.params.viajeId), req.user.id))));
+participantesViaje.get('/:usuarioId', h(async (req, res) =>
+  res.json(await service.perfilParticipante(uuid(req.params.viajeId), req.user.id, uuid(req.params.usuarioId)))));
 
 const calificaciones = Router();
 calificaciones.use(requireAuth);

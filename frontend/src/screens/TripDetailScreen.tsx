@@ -24,6 +24,7 @@ import { useNotifications } from '../hooks/useNotifications';
 import { formatDistanceKm, formatDurationMin, estimateSourceLabel } from '../utils/tripEstimate';
 import type { JoinPoint, TripDTO, UserDTO } from '../types/api';
 import type { ApiJoinPointRequest } from '../types/apiBackend';
+import type { PersonRef } from '../types/trust';
 
 /** Lo que el pasajero está eligiendo antes de solicitar. */
 type JoinChoice =
@@ -43,6 +44,8 @@ interface TripDetailScreenProps {
   onEditTrip?: (trip: TripDTO) => void;
   /** RF-31 · abrir el seguimiento en vivo (viaje en curso). */
   onOpenLive?: (trip: TripDTO) => void;
+  /** Perfil de la otra persona (viaje finalizado). */
+  onOpenProfile?: (user: PersonRef, role: 'driver' | 'passenger') => void;
 }
 
 export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
@@ -52,6 +55,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
   onTripUpdated,
   onEditTrip,
   onOpenLive,
+  onOpenProfile,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Al finalizar, el detalle muestra el viaje ya finalizado con su CO₂.
@@ -273,7 +277,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
                 <Text style={styles.platesValue}>{trip.vehicle.plates || 'Registradas'}</Text>
               ) : (
                 <Text style={styles.platesProtected}>
-                  🔒 Visibles al confirmarse tu lugar (Privacidad RNF-12)
+                  🔒 Visibles al confirmarse tu lugar
                 </Text>
               )}
             </View>
@@ -727,7 +731,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
       </View>
 
       {/* Calificar y reportar a las personas del viaje (módulo 3.1.5) */}
-      <TripPeopleSection trip={trip} isDriver={isDriver} isAccepted={isAccepted} />
+      <TripPeopleSection trip={trip} isDriver={isDriver} isAccepted={isAccepted} onOpenProfile={onOpenProfile} />
     </ScrollView>
   );
 };

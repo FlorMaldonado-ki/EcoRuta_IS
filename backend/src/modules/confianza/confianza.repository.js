@@ -109,6 +109,24 @@ async function resumenRecibidas(db, usuarioId) {
   return rows[0];
 }
 
+/**
+ * Perfil de participante · comentarios VIGENTES que recibió un usuario (los
+ * vencidos y los borrados no se muestran, igual que en «Mis calificaciones»).
+ */
+async function comentariosVigentesRecibidos(db, usuarioId, vigenciaDias, limite = 20) {
+  const { rows } = await db.query(
+    `SELECT c.id, c.puntaje, c.comentario, c.comentario_en, c.creada_en, c.evaluador_id, v.conductor_id
+       FROM calificacion c JOIN viaje v ON v.id = c.viaje_id
+      WHERE c.evaluado_id = $1
+        AND c.comentario IS NOT NULL AND c.comentario_en IS NOT NULL
+        AND c.comentario_en > now() - make_interval(days => $2::int)
+      ORDER BY c.comentario_en DESC
+      LIMIT $3`,
+    [usuarioId, vigenciaDias, limite],
+  );
+  return rows;
+}
+
 async function listarRecibidas(db, usuarioId, { limite, desplazamiento }) {
   const { rows } = await db.query(
     `${SELECT_CALIFICACION} WHERE c.evaluado_id = $1 ORDER BY c.creada_en DESC LIMIT $2 OFFSET $3`,
@@ -238,6 +256,7 @@ async function insertarDocumento(db, usuarioId, d) {
 }
 
 module.exports = {
+  comentariosVigentesRecibidos,
   viajeConRelacion, participantes, tuvoReserva, usuarioBasico,
   vigenciaComentarioDias, insertarCalificacion, calificacionPorId, bloquearCalificacion, guardarComentario, eliminarComentario,
   resumenRecibidas, listarRecibidas, listarDadas, dadasEnViaje, reportesHechosEnViaje, pendientesDeCalificar, marcarRecordatorio,

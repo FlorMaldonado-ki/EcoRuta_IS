@@ -62,6 +62,67 @@ async function participantesDeViaje(viajeId, usuarioId) {
   };
 }
 
+/**
+ * GET /api/viajes/:viajeId/participantes/:usuarioId · perfil de la otra persona
+ * de un viaje FINALIZADO: nombre, foto, afiliación, promedio de calificaciones y
+ * comentarios vigentes, más el estado de mi calificación y de mi reporte.
+ *
+ * Solo entre quienes compartieron ese viaje y con la misma relación que
+ * /participantes (pasajero → conductor, conductor → sus pasajeros aceptados).
+ * Cualquier otro caso responde 404 para no revelar si la persona existe.
+ * Los comentarios se muestran sin el nombre de quien los escribió (solo su papel
+ * en el viaje), para no exponer a los autores.
+ */
+async function perfilParticipante(viajeId, usuarioId, objetivoId) {
+  const viaje = await repo.viajeConRelacion(pool, viajeId, usuarioId);
+  if (!viaje || !participo(viaje, usuarioId)) throw noEncontrado();
+  if (viaje.estado !== 'finalizado') {
+    throw new AppError(409, 'VIAJE_NO_FINALIZADO', 'Podrás ver el perfil cuando el viaje se finalice.');
+  }
+  const todos = await repo.participantes(pool, viajeId);
+  const soyConductor = viaje.conductor_id === usuarioId;
+  const p = todos.find((x) => x.id === objetivoId && x.id !== usuarioId
+    && (soyConductor ? x.rol === 'passenger' : x.rol === 'driver'));
+  if (!p) throw new AppError(404, 'PERFIL_NO_DISPONIBLE', 'Solo puedes ver el perfil de quienes viajaron contigo en este viaje.');
+
+  const vigencia = await repo.vigenciaComentarioDias(pool);
+  const [resumen, comentarios, dadas, reportados] = await Promise.all([
+    repo.resumenRecibidas(pool, p.id),
+    repo.comentariosVigentesRecibidos(pool, p.id, vigencia),
+    repo.dadasEnViaje(pool, viajeId, usuarioId),
+    repo.reportesHechosEnViaje(pool, viajeId, usuarioId),
+  ]);
+  const mia = dadas.find((c) => c.evaluado_id === p.id);
+  const total = resumen?.total ?? 0;
+  return {
+    trip: {
+      id: viaje.id, status: 'finished', finishedAt: viaje.finalizado_en,
+      origin: viaje.origen_texto, destination: viaje.destino_texto, departureAt: viaje.salida_en,
+    },
+    user: mapper.personaDTO(p.id, p.nombre_completo, p.foto_storage_key, {
+      affiliation: p.carrera ?? p.departamento ?? null,
+      userType: p.tipo ?? null,
+    }),
+    role: p.rol,
+    rating: {
+      average: total > 0 && resumen.promedio !== null ? Number(resumen.promedio) : null,
+      count: total,
+      distribution: total > 0 ? { 5: resumen.e5, 4: resumen.e4, 3: resumen.e3, 2: resumen.e2, 1: resumen.e1 } : null,
+    },
+    comments: comentarios.map((c) => ({
+      id: c.id,
+      score: c.puntaje,
+      comment: c.comentario,
+      createdAt: c.comentario_en,
+      authorRole: c.evaluador_id === c.conductor_id ? 'driver' : 'passenger',
+    })),
+    commentValidityDays: vigencia,
+    myRating: mia ? mapper.toCalificacionDadaDTO(mia, vigencia) : null,
+    canRate: !mia,
+    alreadyReported: reportados.includes(p.id),
+  };
+}
+
 // ── Calificaciones ──────────────────────────────────────────────────────────
 /** POST /api/calificaciones (RF-27, RN-10). Una por viaje, evaluador y evaluado; definitiva. */
 async function calificar(evaluadorId, body) {
@@ -295,6 +356,7 @@ async function reenviarDocumento(usuarioId, file) {
 }
 
 module.exports = {
+  perfilParticipante,
   participantesDeViaje, calificar, editarComentario, eliminarComentario, recibidas, dadas, resumenDeUsuario,
   recibidasDeUsuario, pendientes, marcarRecordatorio, reportar,
   obtenerContacto, guardarContacto, eliminarContacto, misDocumentos, reenviarDocumento, enlaceDocumento, enlaceDe,

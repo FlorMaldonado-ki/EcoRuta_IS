@@ -11,6 +11,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Header } from '../components/Header';
 import { InputField } from '../components/InputField';
+import { TimePickerField } from '../components/TimePickerField';
 import { THEME } from '../constants/theme';
 import { getDriverRoute } from '../services/tripStorage';
 import { publishTrip, updateTrip, errorMessage, localYmd } from '../services/tripService';
@@ -82,9 +83,10 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
     editingTrip ? localYmd(new Date(editingTrip.departureAt)) : '',
   );
 
-  // Generar sugerencia de hora válida (al menos 35 min en el futuro)
+  // Sugerencia de hora válida: ~45 min en el futuro, redondeada a 5 minutos (el reloj va de 5 en 5)
   const defaultDepartureTime = useMemo(() => {
     const d = new Date(Date.now() + 45 * 60_000);
+    d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
     return d.toTimeString().substring(0, 5); // "HH:MM"
   }, []);
 
@@ -136,6 +138,22 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
     return customDate.trim();
   };
 
+  // Reloj de la pantalla (cada 30 s) para saber qué horas de hoy ya no se pueden elegir.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Día elegido como fecha local (para que el reloj deshabilite horas que ya pasaron).
+  const selectedDay = useMemo(() => {
+    const iso = getSelectedIsoDate();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+    const d = new Date(`${iso}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? null : d;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- depende solo de la opción y la fecha escrita
+  }, [dateOption, customDate]);
+
   const toggleMeetingPoint = (id: string) => {
     setSelectedPointIds((prev) => {
       const next = new Set(prev);
@@ -168,7 +186,7 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
     }
 
     if (!departureTime || !/^\d{2}:\d{2}$/.test(departureTime)) {
-      setErrorMsg('Por favor especifica la hora de salida en formato HH:MM (ej. 07:30).');
+      setErrorMsg('Elige la hora de salida.');
       return;
     }
 
@@ -176,7 +194,7 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
     const scheduledDateTime = new Date(`${isoDate}T${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:00`);
 
     if (Number.isNaN(scheduledDateTime.getTime())) {
-      setErrorMsg('La fecha u hora no es válida. Revisa el formato (AAAA-MM-DD y HH:MM).');
+      setErrorMsg('La fecha u hora no es válida. Revisa la fecha (AAAA-MM-DD) y la hora de salida.');
       return;
     }
 
@@ -192,12 +210,12 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
     }
 
     if (departureChanged && scheduledDateTime.getTime() < now + minNoticeMs) {
-      setErrorMsg('Conforme a las reglas del programa (RN-04), debes publicar el viaje con al menos 30 minutos de anticipación.');
+      setErrorMsg('Debes publicar el viaje con al menos 30 minutos de anticipación.');
       return;
     }
 
     if (seats < 1 || seats > maxSeats) {
-      setErrorMsg(`Tu vehículo permite ofrecer de 1 a ${maxSeats} lugar(es) (RN-03).`);
+      setErrorMsg(`Tu vehículo permite ofrecer de 1 a ${maxSeats} lugar(es).`);
       return;
     }
 
@@ -513,18 +531,18 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
             />
           )}
 
-          <InputField
-            label="Hora de salida (Formato 24h: HH:MM)"
+          <TimePickerField
+            label="Hora de salida"
             value={departureTime}
-            onChangeText={setDepartureTime}
-            placeholder="Ej. 07:30"
-            iconName="clock-time-four-outline"
+            onChange={setDepartureTime}
+            selectedDate={selectedDay}
+            minDateTime={dateOption === 'today' ? new Date(nowTick + 30 * 60_000) : null}
           />
 
           <View style={styles.rnNoticeBox}>
             <MaterialCommunityIcons name="information-outline" size={16} color={THEME.colors.primary} />
             <Text style={styles.rnNoticeText}>
-              Regla de negocio (RN-04): Se requiere publicar con al menos 30 minutos de anticipación.
+              Publica tu viaje con al menos 30 minutos de anticipación.
             </Text>
           </View>
 
