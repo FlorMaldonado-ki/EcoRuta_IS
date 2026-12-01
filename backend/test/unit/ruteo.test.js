@@ -50,3 +50,28 @@ test('ROUTING_PROVIDER=haversine no llama a la red', async () => {
   const r = await ruteo.estimar(PLAZA, CAMPUS, { proveedor: 'haversine', fetchImpl: () => assert.fail('no debe llamar a OSRM') });
   assert.equal(r.fuente, 'haversine');
 });
+
+// RF-31 · trazo de la ruta del seguimiento
+test('trazar: OSRM devuelve la geometría en [lat, lng] por varios puntos', async () => {
+  const { trazar } = require('../../src/shared/ruteo');
+  let url = '';
+  const fetchImpl = async (u) => {
+    url = u;
+    return { ok: true, json: async () => ({ code: 'Ok', routes: [{ distance: 5200, duration: 900, geometry: { coordinates: [[-101.16, 19.68], [-101.17, 19.69], [-101.18, 19.70]] } }] }) };
+  };
+  const r = await trazar([{ lat: 19.68, lng: -101.16 }, { lat: 19.69, lng: -101.17 }, { lat: 19.70, lng: -101.18 }], { proveedor: 'osrm', fetchImpl });
+  assert.match(url, /-101\.16,19\.68;-101\.17,19\.69;-101\.18,19\.7\?overview=full&geometries=geojson/);
+  assert.deepEqual(r.coordenadas[0], [19.68, -101.16]);
+  assert.equal(r.distanciaKm, 5.2);
+  assert.equal(r.duracionMin, 15);
+  assert.equal(r.fuente, 'osrm');
+});
+
+test('trazar: si OSRM falla, usa líneas rectas densificadas', async () => {
+  const { trazar } = require('../../src/shared/ruteo');
+  const fetchImpl = async () => { throw new Error('sin red'); };
+  const r = await trazar([{ lat: 19.68, lng: -101.16 }, { lat: 19.72, lng: -101.19 }], { proveedor: 'osrm', fetchImpl, log: () => {} });
+  assert.equal(r.fuente, 'haversine');
+  assert.ok(r.coordenadas.length > 10);
+  assert.deepEqual(r.coordenadas.at(-1), [19.72, -101.19]);
+});

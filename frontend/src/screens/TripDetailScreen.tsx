@@ -14,6 +14,8 @@ import { InputField } from '../components/InputField';
 import { THEME } from '../constants/theme';
 import { requestSeat, cancelReservation, getTripById, errorMessage as apiErrorMessage, canFinishTrip, canEditTrip } from '../services/tripService';
 import { useFinishTrip } from '../hooks/useFinishTrip';
+import { useStartTrip } from '../hooks/useStartTrip';
+import { canStartTrip } from '../services/trackingService';
 import { TripImpactBadge } from '../components/TripImpactBadge';
 import { TripPeopleSection } from '../components/trust/TripPeopleSection';
 import { DriverAvatar } from '../components/DriverAvatar';
@@ -39,6 +41,8 @@ interface TripDetailScreenProps {
   onTripUpdated: (updatedTrip: TripDTO) => void;
   /** Conductor: abrir "Editar viaje". */
   onEditTrip?: (trip: TripDTO) => void;
+  /** RF-31 · abrir el seguimiento en vivo (viaje en curso). */
+  onOpenLive?: (trip: TripDTO) => void;
 }
 
 export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
@@ -47,11 +51,13 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
   onBack,
   onTripUpdated,
   onEditTrip,
+  onOpenLive,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Al finalizar, el detalle muestra el viaje ya finalizado con su CO₂.
   const { requestFinish, finishingId } = useFinishTrip(currentUser, (r) => onTripUpdated(r.trip));
   const { showAlert } = useNotifications();
+  const { requestStart, startingId } = useStartTrip((t) => { onTripUpdated(t); onOpenLive?.(t); });
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [joinChoice, setJoinChoice] = useState<JoinChoice | null>(null);
@@ -527,6 +533,29 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
               </Text>
             </View>
 
+            {/* RF-31 · Iniciar el viaje o volver al seguimiento en vivo */}
+            {onOpenLive && canStartTrip(trip) ? (
+              <TouchableOpacity
+                style={styles.liveBtn}
+                onPress={() => requestStart(trip)}
+                disabled={startingId === trip.id}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+              >
+                {startingId === trip.id ? <ActivityIndicator size="small" color="#fff" /> : (
+                  <MaterialCommunityIcons name="steering" size={20} color="#fff" />
+                )}
+                <Text style={styles.liveBtnText}>Iniciar viaje</Text>
+              </TouchableOpacity>
+            ) : null}
+            {onOpenLive && trip.status === 'in_progress' ? (
+              <TouchableOpacity style={styles.liveBtn} onPress={() => onOpenLive(trip)} activeOpacity={0.85} accessibilityRole="button">
+                <View style={styles.liveDot} />
+                <Text style={styles.liveBtnText}>Viaje en curso · Abrir mapa</Text>
+                <MaterialCommunityIcons name="map-marker-path" size={18} color="#fff" />
+              </TouchableOpacity>
+            ) : null}
+
             {(trip.status === 'published' || trip.status === 'in_progress') && (
               <TouchableOpacity
                 style={[styles.finishBtn, !canFinishTrip(trip) && styles.finishBtnDisabled]}
@@ -576,6 +605,13 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
               </View>
             </View>
 
+            {trip.status === 'in_progress' && onOpenLive ? (
+              <TouchableOpacity style={styles.liveBtn} onPress={() => onOpenLive(trip)} activeOpacity={0.85} accessibilityRole="button">
+                <View style={styles.liveDot} />
+                <Text style={styles.liveBtnText}>Seguir en vivo</Text>
+                <MaterialCommunityIcons name="map-marker-path" size={18} color="#fff" />
+              </TouchableOpacity>
+            ) : (
             <TouchableOpacity
               style={styles.cancelBtn}
               onPress={handleCancelRequest}
@@ -591,6 +627,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
                 </>
               )}
             </TouchableOpacity>
+            )}
           </View>
         ) : isPending ? (
           <View>
@@ -1265,6 +1302,13 @@ const styles = StyleSheet.create({
     color: THEME.colors.textSecondary,
     marginTop: 2,
   },
+  liveBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 50,
+    borderRadius: THEME.borderRadius.md, backgroundColor: THEME.colors.primary, marginTop: 12,
+    borderWidth: 2, borderColor: THEME.colors.accent,
+  },
+  liveBtnText: { fontSize: 15, fontWeight: '800', color: '#fff' },
+  liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#86EFAC' },
   finishBtn: {
     flexDirection: 'row',
     alignItems: 'center',

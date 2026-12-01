@@ -5,9 +5,13 @@
  */
 import type React from 'react';
 
+export interface MapWebViewHandle { injectJavaScript: (js: string) => void }
+
 export interface MapWebViewProps {
   html: string;
   onMessage: (data: string) => void;
+  innerRef?: React.Ref<MapWebViewHandle>;
+  accessibilityLabel?: string;
 }
 
 export const MapWebView: React.FC<MapWebViewProps> = () => null;

@@ -24,6 +24,8 @@ import {
 import type { TripDTO, UserDTO } from '../types/api';
 import { useNotifications } from '../hooks/useNotifications';
 import { useFinishTrip } from '../hooks/useFinishTrip';
+import { useStartTrip } from '../hooks/useStartTrip';
+import { canStartTrip } from '../services/trackingService';
 import { TripImpactBadge } from '../components/TripImpactBadge';
 import { DriverAvatar } from '../components/DriverAvatar';
 import { confirmAction } from '../utils/notify';
@@ -35,6 +37,8 @@ interface MyTripsScreenProps {
   onGoToRequests: () => void;
   onGoToPublishTrip: () => void;
   onEditTrip: (trip: TripDTO) => void;
+  /** RF-31 · abrir el seguimiento en vivo de un viaje en curso */
+  onOpenLive?: (trip: TripDTO) => void;
 }
 
 type RoleMode = 'passenger' | 'driver';
@@ -47,6 +51,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
   onGoToRequests,
   onGoToPublishTrip,
   onEditTrip,
+  onOpenLive,
 }) => {
   const [roleMode, setRoleMode] = useState<RoleMode>('passenger');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
@@ -88,6 +93,8 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
 
   // Al finalizar se muestra el resumen del CO₂ y se recarga la lista.
   const { requestFinish, finishingId } = useFinishTrip(currentUser, () => { loadData(); });
+  // RF-31: al iniciar, se abre directo la pantalla «Viaje en curso».
+  const { requestStart, startingId } = useStartTrip((t) => { loadData(); onOpenLive?.(t); });
 
   /** Con pasajeros aceptados no se edita; se sugiere cancelar y publicar de nuevo. */
   const handleEdit = (trip: TripDTO) => {
@@ -470,6 +477,20 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                       <TripImpactBadge impact={trip.impact} asPassenger compact />
                     ) : null}
 
+                    {trip.status === 'in_progress' && isAccepted && onOpenLive ? (
+                      <TouchableOpacity
+                        style={styles.liveBtn}
+                        onPress={() => onOpenLive(trip)}
+                        activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityLabel="Seguir el viaje en vivo"
+                      >
+                        <View style={styles.liveDot} />
+                        <Text style={styles.liveBtnText}>Seguir en vivo</Text>
+                        <MaterialCommunityIcons name="map-marker-path" size={18} color="#fff" />
+                      </TouchableOpacity>
+                    ) : null}
+
                     {/* Botones de acción del pasajero */}
                     <View style={styles.tripCardActions}>
                       <TouchableOpacity
@@ -481,7 +502,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                         <Text style={styles.detailBtnText}>Ver en Mapa</Text>
                       </TouchableOpacity>
 
-                      {(isAccepted || isPending) && (
+                      {(isAccepted || isPending) && trip.status !== 'in_progress' && (
                         <TouchableOpacity
                           style={styles.cancelSeatBtn}
                           onPress={() => handlePromptCancelReservation(reservation.id, trip, isAccepted)}
@@ -633,6 +654,36 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                       ) : (
                         <Text style={styles.noImpactText}>Sin pasajeros aceptados: no se registró CO₂ ahorrado.</Text>
                       )
+                    ) : null}
+
+                    {/* RF-31 · Iniciar / volver al viaje en curso */}
+                    {canStartTrip(trip) && onOpenLive ? (
+                      <TouchableOpacity
+                        style={styles.liveBtn}
+                        onPress={() => requestStart(trip)}
+                        disabled={startingId === trip.id}
+                        activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityLabel="Iniciar viaje"
+                      >
+                        {startingId === trip.id ? <ActivityIndicator size="small" color="#fff" /> : (
+                          <MaterialCommunityIcons name="steering" size={20} color="#fff" />
+                        )}
+                        <Text style={styles.liveBtnText}>Iniciar viaje</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    {trip.status === 'in_progress' && onOpenLive ? (
+                      <TouchableOpacity
+                        style={styles.liveBtn}
+                        onPress={() => onOpenLive(trip)}
+                        activeOpacity={0.85}
+                        accessibilityRole="button"
+                        accessibilityLabel="Abrir el viaje en curso"
+                      >
+                        <View style={styles.liveDot} />
+                        <Text style={styles.liveBtnText}>Viaje en curso · Abrir mapa</Text>
+                        <MaterialCommunityIcons name="map-marker-path" size={18} color="#fff" />
+                      </TouchableOpacity>
                     ) : null}
 
                     {/* Acciones de Conductor */}
@@ -792,6 +843,13 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
+  liveBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    backgroundColor: THEME.colors.primary, borderRadius: THEME.borderRadius.lg,
+    paddingVertical: 12, marginTop: 12, borderWidth: 2, borderColor: THEME.colors.accent,
+  },
+  liveBtnText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#86EFAC' },
   container: {
     flex: 1,
     backgroundColor: THEME.colors.background,

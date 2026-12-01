@@ -15,6 +15,7 @@ const correos = require('../notificaciones/correos.service');
 const eco = require('../impacto/eco.service');
 const mapper = require('./viaje.mapper');
 const repo = require('./viajes.repository');
+const seguimiento = require('../seguimiento/seguimiento.service');
 
 const noEncontrado = () => new AppError(404, 'VIAJE_NO_ENCONTRADO', 'No encontramos ese viaje.');
 
@@ -122,6 +123,7 @@ async function finalizar(id, conductorId) {
     await repo.marcarFinalizado(db, id);
     return eco.calcularImpacto(id, db);
   });
+  seguimiento.limpiar(id); // RF-31: la ubicación en vivo se borra al finalizar
   return { trip: await obtener(id, conductorId), impact };
 }
 
