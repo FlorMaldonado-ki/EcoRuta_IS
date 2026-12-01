@@ -8,8 +8,8 @@
  *   ROUTING_PROVIDER=osrm       (por defecto) OSRM con respaldo Haversine
  *   ROUTING_PROVIDER=haversine  solo Haversine (pruebas, sin internet)
  */
-const { estimarOsrm } = require('./osrm');
-const { estimarHaversine } = require('./haversine');
+const { estimarOsrm, trazarOsrm } = require('./osrm');
+const { estimarHaversine, haversineKm, FACTOR_RUTA, VELOCIDAD_KMH } = require('./haversine');
 
 const DISTANCIA_MAX_KM = 199.99; // ck_viaje_distancia (< 200)
 const DURACION_MAX_MIN = 600;    // ck_viaje_duracion
@@ -41,4 +41,47 @@ async function estimar(origen, destino, opciones = {}) {
   }
 }
 
-module.exports = { estimar };
+/** Trazo de respaldo: líneas rectas entre los puntos, densificadas cada ~150 m para animar suave. */
+function trazarRecto(puntos) {
+  const coordenadas = [];
+  let km = 0;
+  for (let i = 0; i < puntos.length - 1; i += 1) {
+    const a = puntos[i];
+    const b = puntos[i + 1];
+    const tramo = haversineKm(a, b);
+    km += tramo;
+    const pasos = Math.max(1, Math.ceil(tramo / 0.15));
+    for (let k = 0; k < pasos; k += 1) {
+      const t = k / pasos;
+      coordenadas.push([a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t]);
+    }
+  }
+  const ultimo = puntos[puntos.length - 1];
+  coordenadas.push([ultimo.lat, ultimo.lng]);
+  const kmRuta = km * FACTOR_RUTA;
+  return {
+    coordenadas,
+    distanciaKm: Math.round(kmRuta * 100) / 100,
+    duracionMin: Math.max(1, Math.round((kmRuta / VELOCIDAD_KMH) * 60)),
+    fuente: 'haversine',
+  };
+}
+
+/**
+ * RF-31 · Ruta por varios puntos para el mapa del seguimiento. Mismo proveedor y
+ * mismo respaldo que estimar(): si OSRM falla, líneas rectas.
+ * @param {{lat:number,lng:number}[]} puntos
+ */
+async function trazar(puntos, opciones = {}) {
+  const proveedor = opciones.proveedor || process.env.ROUTING_PROVIDER || 'osrm';
+  const log = opciones.log || ((m) => console.warn(m));
+  if (proveedor === 'haversine' || puntos.length < 2) return trazarRecto(puntos);
+  try {
+    return await trazarOsrm(puntos, opciones);
+  } catch (err) {
+    log(`[ruteo] OSRM no disponible para trazar (${err.name === 'TimeoutError' ? 'tardó demasiado' : err.message}); uso líneas rectas`);
+    return trazarRecto(puntos);
+  }
+}
+
+module.exports = { estimar, trazar, trazarRecto };

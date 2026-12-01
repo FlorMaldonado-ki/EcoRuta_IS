@@ -80,7 +80,7 @@ export const NOTIFICATION_META: Record<NotificationType, NotificationMeta> = {
 };
 
 /** Tonos de las alertas superiores (las de acciones propias y los viajes nuevos no vienen de la bandeja). */
-export type AlertTone = 'critical' | 'warning' | 'success' | 'info' | 'trip';
+export type AlertTone = 'critical' | 'warning' | 'success' | 'info' | 'trip' | 'live';
 
 export const TONE_META: Record<AlertTone, { color: string; tint: string; icon: IconName; label: string }> = {
   critical: { color: THEME.colors.error, tint: THEME.colors.errorBg, icon: 'alert-octagon', label: 'Aviso importante' },
@@ -88,6 +88,7 @@ export const TONE_META: Record<AlertTone, { color: string; tint: string; icon: I
   success: { color: THEME.colors.success, tint: THEME.colors.successBg, icon: 'check-decagram', label: 'Listo' },
   info: { color: THEME.colors.primary, tint: THEME.colors.primarySoft, icon: 'bell-ring', label: 'Notificación' },
   trip: { color: THEME.colors.accentDark, tint: '#FDF8E8', icon: 'car-arrow-right', label: 'Nuevo viaje' },
+  live: { color: THEME.colors.accentDark, tint: '#FDF8E8', icon: 'map-marker-radius', label: 'En vivo' }, // RF-31
 };
 
 /** "Hace 5 min" */

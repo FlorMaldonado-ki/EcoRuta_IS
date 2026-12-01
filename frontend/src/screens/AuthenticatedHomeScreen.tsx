@@ -24,6 +24,8 @@ import { MyRatingsScreen } from './MyRatingsScreen';
 import { MyDocumentsScreen } from './MyDocumentsScreen';
 import { EmergencyContactScreen } from './EmergencyContactScreen';
 import { AdminPanelScreen } from './admin/AdminPanelScreen';
+import { LiveTripScreen } from './LiveTripScreen';
+import { ActiveTripBanner } from '../components/ActiveTripBanner';
 import { RatingReminderBanner } from '../components/trust/RatingReminderBanner';
 import { THEME } from '../constants/theme';
 import { getDriverRoute } from '../services/tripStorage';
@@ -53,7 +55,8 @@ type ActiveScreen =
   | 'my_ratings'
   | 'my_documents'
   | 'emergency_contact'
-  | 'admin';
+  | 'admin'
+  | 'live_trip';
 
 /** Pantalla a la que lleva cada sección con insignia. */
 const SECTION_SCREEN: Record<NotifSection, ActiveScreen> = {
@@ -89,6 +92,9 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
   const [currentRoute, setCurrentRoute] = useState<DriverRoute | null>(null);
   const [routeReturnTo, setRouteReturnTo] = useState<ActiveScreen>('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // RF-31 · viaje en curso que se está siguiendo y a dónde regresar
+  const [liveTrip, setLiveTrip] = useState<TripDTO | null>(null);
+  const [liveReturnTo, setLiveReturnTo] = useState<ActiveScreen>('my_trips');
   const { unread: unreadCount, openCenter, badges, markSectionSeen, registerNavigator } = useNotifications();
 
   // Al volver al inicio se refresca el total (la primera carga la hace ImpactProvider).
@@ -145,6 +151,12 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
     setDrawerOpen(false);
   };
 
+  const openLive = (trip: TripDTO, returnTo: ActiveScreen) => {
+    setLiveTrip(trip);
+    setLiveReturnTo(returnTo);
+    setActiveScreen('live_trip');
+  };
+
   const goHome = () => {
     setActiveScreen('home');
     setSelectedTrip(null);
@@ -165,6 +177,18 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
     );
   }
 
+  if (activeScreen === 'live_trip' && liveTrip) {
+    return (
+      <LiveTripScreen
+        key={liveTrip.id}
+        trip={liveTrip}
+        currentUser={user}
+        onBack={() => navigate(liveReturnTo)}
+        onFinished={() => { setLiveTrip(null); navigate('my_trips'); }}
+      />
+    );
+  }
+
   if (activeScreen === 'trip_detail' && selectedTrip) {
     return (
       <TripDetailScreen
@@ -173,6 +197,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
         onBack={() => navigate(detailReturnTo)}
         onTripUpdated={(updatedTrip) => setSelectedTrip(updatedTrip)}
         onEditTrip={(t) => startEditing(t, 'trip_detail')}
+        onOpenLive={(t) => openLive(t, 'trip_detail')}
       />
     );
   }
@@ -309,6 +334,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
         onGoToRequests={() => navigate('driver_requests')}
         onGoToPublishTrip={() => navigate('publish_trip')}
         onEditTrip={(t) => startEditing(t, 'my_trips')}
+        onOpenLive={(t) => openLive(t, 'my_trips')}
       />
     );
   }
@@ -358,6 +384,8 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
               </View>
             </View>
           </View>
+
+          <ActiveTripBanner currentUser={user} onOpen={(t) => openLive(t, 'home')} />
 
           <RatingReminderBanner />
 

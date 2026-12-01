@@ -63,6 +63,7 @@ export function toTrip(t: ApiTripDTO, fallbackDriver?: DriverFallback): TripDTO 
           affiliation: t.driver.affiliation,
           phone: t.driver.phone ?? null,
           photoUrl: t.driver.photoUrl ?? null,
+          ratingAverage: t.driver.ratingAverage ?? null,
         }
       : fallbackDriver ?? { id: '', fullName: 'Conductor', affiliation: null, photoUrl: null },
     vehicle: t.vehicle
@@ -325,4 +326,20 @@ export async function getDriverReservations(currentUser: UserDTO): Promise<Reser
   );
 
   return perTrip.flat().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+}
+
+/**
+ * RF-31 · Viajes en curso del usuario (como conductor y como pasajero aceptado),
+ * para el aviso «Tienes un viaje en curso» del inicio.
+ */
+export async function getInProgressTrips(currentUser: UserDTO): Promise<{ trip: TripDTO; role: 'driver' | 'passenger' }[]> {
+  const me = driverFromUser(currentUser);
+  const [comoConductor, comoPasajero] = await Promise.all([
+    apiRequest<ApiMyTripsPage>('/api/me/viajes?role=driver&status=in_progress&page=1'),
+    apiRequest<ApiMyTripsPage>('/api/me/viajes?role=passenger&status=in_progress&page=1'),
+  ]);
+  return [
+    ...comoConductor.items.map((t) => ({ trip: toTrip(t, me), role: 'driver' as const })),
+    ...comoPasajero.items.map((t) => ({ trip: toTrip(t), role: 'passenger' as const })),
+  ];
 }
