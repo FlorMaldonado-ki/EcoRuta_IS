@@ -55,6 +55,7 @@ async function resumen() {
     documents: { pending: r.documentos_pendientes },
     reports: { unread: r.reportes_no_leidos, toAttend: r.reportes_por_atender, recurrentUsers: r.usuarios_recurrentes },
     trips: { total: r.viajes, finished: r.viajes_finalizados, published: r.viajes_publicados },
+    reservations: { confirmed: r.reservas_confirmadas }, // RF-30 · reservas aceptadas
     co2SavedKg: Math.round(r.co2_kg * 1000) / 1000,
     ratings: { average: r.calificacion_promedio === null ? null : Number(r.calificacion_promedio), count: r.calificaciones },
     recurrentThreshold: repo.UMBRAL_RECURRENTE,

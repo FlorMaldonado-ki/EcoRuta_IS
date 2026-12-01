@@ -431,7 +431,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                         <View style={styles.platesProtectedRow}>
                           <MaterialCommunityIcons name="lock-outline" size={14} color={THEME.colors.textMuted} />
                           <Text style={styles.platesProtectedText}>
-                            Placas protegidas (RNF-12) · Visibles al ser aceptado
+                            Placas protegidas · Visibles al ser aceptado
                           </Text>
                         </View>
                       )}
@@ -502,7 +502,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                         <Text style={styles.detailBtnText}>Ver en Mapa</Text>
                       </TouchableOpacity>
 
-                      {(isAccepted || isPending) && trip.status !== 'in_progress' && (
+                      {(isAccepted || isPending) && trip.status === 'published' && (
                         <TouchableOpacity
                           style={styles.cancelSeatBtn}
                           onPress={() => handlePromptCancelReservation(reservation.id, trip, isAccepted)}
@@ -656,6 +656,21 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                       )
                     ) : null}
 
+                    {/* Viaje finalizado: el detalle lleva a calificar, reportar y ver el perfil de tus pasajeros */}
+                    {trip.status === 'finished' ? (
+                      <View style={styles.tripCardActions}>
+                        <TouchableOpacity
+                          style={styles.detailBtn}
+                          onPress={() => onSelectTripDetail(trip)}
+                          activeOpacity={0.8}
+                          accessibilityRole="button"
+                        >
+                          <MaterialCommunityIcons name="account-group-outline" size={16} color={THEME.colors.primary} />
+                          <Text style={styles.detailBtnText}>Ver detalle y pasajeros</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : null}
+
                     {/* RF-31 · Iniciar / volver al viaje en curso */}
                     {canStartTrip(trip) && onOpenLive ? (
                       <TouchableOpacity
@@ -780,7 +795,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
               <View style={styles.lateNoticeBox}>
                 <MaterialCommunityIcons name="clock-alert" size={18} color={THEME.colors.error} />
                 <Text style={styles.lateNoticeText}>
-                  <Text style={{ fontWeight: '800' }}>Cancelación tardía (RN-06):</Text> Faltan menos de 20 minutos para la salida programada del viaje. Esta cancelación se registrará como aviso tardío.
+                  <Text style={{ fontWeight: '800' }}>Cancelación tardía:</Text> Faltan menos de 20 minutos para la salida programada del viaje. Esta cancelación se registrará como aviso tardío.
                 </Text>
               </View>
             ) : (

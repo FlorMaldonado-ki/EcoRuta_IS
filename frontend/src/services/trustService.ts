@@ -8,13 +8,20 @@ import type { AttachedFile } from '../types/registration';
 import type { FileLink } from '../utils/openFile';
 import type {
   CreateRatingRequest, CreateReportRequest, CreateReportResponse, EmergencyContact, EmergencyContactRequest,
-  GivenRating, GivenRatingsPage, MyDocumentsDTO, RatingReminder, ReceivedRatingsPage, TripParticipants, UserDocument,
+  GivenRating, GivenRatingsPage, MyDocumentsDTO, ParticipantProfile, RatingReminder, ReceivedRatingsPage, TripParticipants, UserDocument,
 } from '../types/trust';
 
 // ── Calificaciones ──────────────────────────────────────────────────────────
 /** GET /api/viajes/:id/participantes — a quién puedo calificar o reportar en ese viaje. */
 export const getTripParticipants = (tripId: string) =>
   apiRequest<TripParticipants>(`/api/viajes/${tripId}/participantes`);
+
+/**
+ * GET /api/viajes/:id/participantes/:userId — perfil de la otra persona de un viaje
+ * finalizado. La API solo responde si compartimos ese viaje (si no, 404).
+ */
+export const getParticipantProfile = (tripId: string, userId: string) =>
+  apiRequest<ParticipantProfile>(`/api/viajes/${tripId}/participantes/${userId}`);
 
 /** POST /api/calificaciones — definitiva: no se puede editar ni borrar la puntuación. */
 export const createRating = (data: CreateRatingRequest) =>

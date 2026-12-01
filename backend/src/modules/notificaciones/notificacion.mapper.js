@@ -64,7 +64,7 @@ function componer(tipo, ctx, { tardia = false } = {}) {
     case 'lugar_cancelado':
       titulo = tardia ? '⚠ Cancelación tardía de un pasajero' : 'Un pasajero canceló su lugar';
       mensaje = `${ctx.pasajero_nombre} canceló su lugar confirmado en tu viaje ${viaje}.`
-        + (tardia ? ' Lo hizo con menos de 20 minutos de anticipación (RN-06).' : '')
+        + (tardia ? ' Lo hizo con menos de 20 minutos de anticipación.' : '')
         + ' El asiento quedó libre de nuevo.';
       break;
     case 'viaje_cancelado':

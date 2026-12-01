@@ -6,7 +6,7 @@
  */
 import React, { useCallback, useState } from 'react';
 import { useLoader } from '../../hooks/useLoader';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { THEME } from '../../constants/theme';
 import { DriverAvatar } from '../DriverAvatar';
@@ -21,9 +21,11 @@ interface Props {
   trip: TripDTO;
   isDriver: boolean;
   isAccepted: boolean;
+  /** Abre el perfil de la persona (solo en viajes finalizados). */
+  onOpenProfile?: (user: PersonRef, role: 'driver' | 'passenger') => void;
 }
 
-export const TripPeopleSection: React.FC<Props> = ({ trip, isDriver, isAccepted }) => {
+export const TripPeopleSection: React.FC<Props> = ({ trip, isDriver, isAccepted, onOpenProfile }) => {
   const participa = isDriver || isAccepted;
   const [people, setPeople] = useState<TripParticipant[] | null>(null);
   const [rating, setRating] = useState<{ user: PersonRef; role: 'driver' | 'passenger' } | null>(null);
@@ -81,11 +83,21 @@ export const TripPeopleSection: React.FC<Props> = ({ trip, isDriver, isAccepted 
         const reportado = p.alreadyReported || reportedIds.includes(p.user.id);
         return (
           <View key={p.user.id} style={s.person}>
-            <View style={ui.row}>
+            <TouchableOpacity
+              style={ui.row}
+              disabled={!(finalizado && onOpenProfile)}
+              onPress={() => onOpenProfile?.(p.user, p.role)}
+              activeOpacity={0.7}
+              accessibilityRole={finalizado && onOpenProfile ? 'button' : undefined}
+              accessibilityLabel={finalizado && onOpenProfile ? `Ver el perfil de ${p.user.fullName}` : undefined}
+            >
               <DriverAvatar fullName={p.user.fullName} photoUrl={p.user.photoUrl} size={44} />
               <View style={{ flex: 1 }}>
                 <Text style={ui.label} numberOfLines={1}>{p.user.fullName}</Text>
                 <Text style={ui.small} numberOfLines={1}>{p.role === 'driver' ? 'Conductor' : 'Pasajero'}{p.user.affiliation ? ` · ${p.user.affiliation}` : ''}</Text>
+                {finalizado && onOpenProfile ? (
+                  <Text style={s.profileLink}>Ver perfil, calificación y comentarios ›</Text>
+                ) : null}
               </View>
               {p.myRating ? (
                 <View style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -93,7 +105,7 @@ export const TripPeopleSection: React.FC<Props> = ({ trip, isDriver, isAccepted 
                   <Pill label="Calificado" tone="success" icon="check" />
                 </View>
               ) : null}
-            </View>
+            </TouchableOpacity>
             <View style={s.actions}>
               {finalizado && p.canRate ? (
                 <Button label="Calificar" icon="star-outline" small onPress={() => setRating({ user: p.user, role: p.role })} style={{ flex: 1 }} />
@@ -125,6 +137,7 @@ export const TripPeopleSection: React.FC<Props> = ({ trip, isDriver, isAccepted 
 };
 
 const s = StyleSheet.create({
+  profileLink: { fontSize: 12, fontWeight: '700', color: THEME.colors.primary, marginTop: 2 },
   wrap: { backgroundColor: THEME.colors.surface, borderRadius: THEME.borderRadius.lg, padding: 16, marginHorizontal: 16, marginBottom: 16, borderWidth: 1, borderColor: THEME.colors.border, gap: 10 },
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 16, fontWeight: '800', color: THEME.colors.textPrimary },

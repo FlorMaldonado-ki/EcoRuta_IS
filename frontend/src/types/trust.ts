@@ -87,6 +87,24 @@ export interface TripParticipants {
   participants: TripParticipant[];
 }
 
+/** Perfil de la otra persona de un viaje finalizado (GET /api/viajes/:id/participantes/:userId). */
+export interface ParticipantProfile {
+  trip: { id: string; status: 'finished'; finishedAt: string | null; origin: string; destination: string; departureAt: string };
+  user: PersonRef & { userType?: UserType | null };
+  role: 'driver' | 'passenger';
+  rating: {
+    average: number | null;
+    count: number;
+    distribution: Record<'1' | '2' | '3' | '4' | '5', number> | null;
+  };
+  /** Solo comentarios vigentes; sin el nombre de quien los escribió. */
+  comments: { id: string; score: number; comment: string; createdAt: string; authorRole: 'driver' | 'passenger' }[];
+  commentValidityDays: number;
+  myRating: GivenRating | null;
+  canRate: boolean;
+  alreadyReported: boolean;
+}
+
 export interface RatingReminder {
   tripId: string;
   trip: TripRef;
@@ -223,6 +241,8 @@ export interface AdminSummary {
   documents: { pending: number };
   reports: { unread: number; toAttend: number; recurrentUsers: number };
   trips: { total: number; finished: number; published: number };
+  /** Reservas aceptadas (confirmadas) en toda la plataforma. */
+  reservations: { confirmed: number };
   co2SavedKg: number;
   ratings: { average: number | null; count: number };
   recurrentThreshold: number;

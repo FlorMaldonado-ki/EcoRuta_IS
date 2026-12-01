@@ -24,6 +24,7 @@ async function resumen(db) {
        (SELECT count(*) FROM viaje)::int                                           AS viajes,
        (SELECT count(*) FROM viaje WHERE estado = 'finalizado')::int               AS viajes_finalizados,
        (SELECT count(*) FROM viaje WHERE estado = 'publicado' AND salida_en > now())::int AS viajes_publicados,
+       (SELECT count(*) FROM reserva WHERE estado = 'aceptada')::int               AS reservas_confirmadas,
        (SELECT coalesce(sum(co2_kg), 0) FROM impacto_viaje)::float                 AS co2_kg,
        (SELECT round(avg(puntaje)::numeric, 2) FROM calificacion)                  AS calificacion_promedio,
        (SELECT count(*) FROM calificacion)::int                                    AS calificaciones`,
