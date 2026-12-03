@@ -11,6 +11,11 @@ interface HeaderProps {
   showCampusBadge?: boolean;
   /** Contenido extra dentro del bloque guinda, arriba de la línea dorada (p. ej. el saludo del inicio). */
   children?: React.ReactNode;
+  /**
+   * Versión compacta para subpantallas: una sola fila con el emblema y el nombre de la
+   * pantalla (`subtitle`). Conserva el guinda, las esquinas curvas y la línea dorada.
+   */
+  compact?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -19,7 +24,28 @@ export const Header: React.FC<HeaderProps> = ({
   rightElement,
   showCampusBadge = true,
   children,
+  compact = false,
 }) => {
+  if (compact) {
+    return (
+      <View style={[styles.container, styles.containerCompact]}>
+        <View style={styles.compactRow}>
+          <View style={styles.compactEmblem} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <MaterialCommunityIcons name="car-multiple" size={18} color={THEME.colors.accent} />
+          </View>
+          <Text style={styles.compactTitle} numberOfLines={1} accessibilityRole="header">
+            {subtitle}
+          </Text>
+          {rightElement}
+        </View>
+        {children}
+        <View style={styles.decorativeStripe}>
+          <View style={styles.goldLine} />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <View style={styles.topBar}>
@@ -76,6 +102,35 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
     ...THEME.shadows.hover,
+  },
+  containerCompact: {
+    paddingTop: Platform.OS === 'web' ? 14 : 8,
+    paddingBottom: 12,
+    paddingHorizontal: 16,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+  },
+  compactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 36,
+  },
+  compactEmblem: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(197, 155, 39, 0.4)',
+  },
+  compactTitle: {
+    flex: 1,
+    fontSize: 18,
+    fontWeight: '700',
+    color: THEME.colors.textInverse,
   },
   topBar: {
     flexDirection: 'row',

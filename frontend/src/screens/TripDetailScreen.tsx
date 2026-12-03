@@ -21,6 +21,7 @@ import { TripImpactBadge } from '../components/TripImpactBadge';
 import { TripPeopleSection } from '../components/trust/TripPeopleSection';
 import { DriverAvatar } from '../components/DriverAvatar';
 import { DriverRating } from '../components/trust/DriverRating';
+import { formatTime } from '../utils/format';
 import { confirmAction } from '../utils/notify';
 import { useNotifications } from '../hooks/useNotifications';
 import { formatDistanceKm, formatDurationMin, estimateSourceLabel } from '../utils/tripEstimate';
@@ -72,11 +73,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
   const [proposedNote, setProposedNote] = useState('');
 
   const depDate = new Date(trip.departureAt);
-  const timeFormatted = depDate.toLocaleTimeString('es-MX', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
+  const timeFormatted = formatTime(depDate);
   const dateFormatted = depDate.toLocaleDateString('es-MX', {
     weekday: 'long',
     day: 'numeric',
@@ -86,11 +83,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
   let arrivalFormatted: string | null = null;
   if (trip.estimatedArrivalAt) {
     const arrDate = new Date(trip.estimatedArrivalAt);
-    arrivalFormatted = arrDate.toLocaleTimeString('es-MX', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    });
+    arrivalFormatted = formatTime(arrDate);
   }
 
   // Refresca el viaje desde la API (estado de mi reserva, placas visibles, asientos).
@@ -226,7 +219,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
   return (
     <View style={styles.flex1}>
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Header subtitle="Detalles del Viaje" />
+      <Header subtitle="Detalle del viaje" compact />
 
       <View style={styles.navBar}>
         <TouchableOpacity style={styles.backButton} onPress={onBack} activeOpacity={0.7}>
@@ -295,13 +288,13 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
       </View>
 
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>Itinerario del Viaje</Text>
+        <Text style={styles.sectionTitle}>Itinerario</Text>
 
         <View style={styles.itineraryGrid}>
           <View style={styles.itineraryItem}>
             <MaterialCommunityIcons name="clock-start" size={20} color={THEME.colors.primary} />
             <View>
-              <Text style={styles.itineraryLabel}>Hora de Salida</Text>
+              <Text style={styles.itineraryLabel}>Hora de salida</Text>
               <Text style={styles.itineraryValue}>{timeFormatted}</Text>
               <Text style={styles.itinerarySubtext}>{dateFormatted}</Text>
             </View>
@@ -311,36 +304,22 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
             <View style={styles.itineraryItem}>
               <MaterialCommunityIcons name="clock-check-outline" size={20} color={THEME.colors.success} />
               <View>
-                <Text style={styles.itineraryLabel}>Llegada Estimada</Text>
+                <Text style={styles.itineraryLabel}>Llegada estimada</Text>
                 <Text style={styles.itineraryValue}>{arrivalFormatted}</Text>
-                <Text style={styles.itinerarySubtext}>Aprox. {formatDurationMin(trip.durationMin)}</Text>
+                <Text style={styles.itinerarySubtext}>
+                  {[formatDistanceKm(trip.distanceKm), formatDurationMin(trip.durationMin)].filter(Boolean).join(' · ')}
+                </Text>
               </View>
             </View>
           )}
         </View>
 
-        <View style={styles.estimateBox}>
-          <View style={styles.estimateItem}>
-            <MaterialCommunityIcons name="map-marker-distance" size={18} color={THEME.colors.primary} />
-            <View>
-              <Text style={styles.itineraryLabel}>Distancia</Text>
-              <Text style={styles.estimateValue}>{formatDistanceKm(trip.distanceKm)}</Text>
-            </View>
-          </View>
-          <View style={styles.estimateItem}>
-            <MaterialCommunityIcons name="timer-outline" size={18} color={THEME.colors.primary} />
-            <View>
-              <Text style={styles.itineraryLabel}>Duración</Text>
-              <Text style={styles.estimateValue}>{formatDurationMin(trip.durationMin) ?? '—'}</Text>
-            </View>
-          </View>
-        </View>
-        <Text style={styles.estimateSource}>
-          {estimateSourceLabel(trip)}
-          {trip.distanceSource === 'haversine'
-            ? ': el servicio de rutas no respondió; se calculó en línea recta × 1.3 a 25 km/h.'
-            : ''}
-        </Text>
+        {/* Solo se explica cuando la distancia no viene del servicio de rutas. */}
+        {trip.distanceSource === 'haversine' && (
+          <Text style={styles.estimateSource}>
+            {estimateSourceLabel(trip)}: el servicio de rutas no respondió y la distancia se calculó en línea recta.
+          </Text>
+        )}
 
         <View style={styles.placesContainer}>
           <View style={styles.placeRow}>
@@ -375,7 +354,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
       <View style={styles.sectionCard}>
         <View style={styles.mapTitleRow}>
           <MaterialCommunityIcons name="map-legend" size={20} color={THEME.colors.primary} />
-          <Text style={styles.sectionTitle}>Recorrido y Puntos de Encuentro</Text>
+          <Text style={styles.sectionTitle}>Recorrido y puntos de encuentro</Text>
         </View>
         <Text style={styles.mapSubtitle}>
           {canChooseJoin
@@ -705,7 +684,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
           <View style={styles.noticeBox}>
             <MaterialCommunityIcons name="car-off" size={22} color={THEME.colors.error} />
             <Text style={styles.noticeText}>
-              Este viaje ha completado su capacidad de asientos.
+              Este viaje ya no tiene lugares. Regresa a la búsqueda para ver otros a una hora cercana.
             </Text>
           </View>
         ) : null}
@@ -803,7 +782,7 @@ const styles = StyleSheet.create({
   yourPointChipText: {
     color: '#FFFFFF',
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   proposedBox: {
     marginTop: 10,
@@ -844,13 +823,13 @@ const styles = StyleSheet.create({
   },
   joinSavedLabel: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.accentDark,
     textTransform: 'uppercase',
   },
   joinSavedValue: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.primary,
   },
   joinSavedNote: {
@@ -882,7 +861,7 @@ const styles = StyleSheet.create({
   },
   waitlistTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.warning,
   },
   container: {
@@ -1039,12 +1018,12 @@ const styles = StyleSheet.create({
   },
   platesProtected: {
     fontSize: 11,
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
     fontStyle: 'italic',
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.textPrimary,
   },
   estimateBox: {
@@ -1062,12 +1041,12 @@ const styles = StyleSheet.create({
   },
   estimateValue: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.textPrimary,
   },
   estimateSource: {
     fontSize: 11,
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
     marginTop: 6,
     marginBottom: 12,
   },
@@ -1087,13 +1066,13 @@ const styles = StyleSheet.create({
   },
   itineraryLabel: {
     fontSize: 11,
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
     textTransform: 'uppercase',
     fontWeight: '700',
   },
   itineraryValue: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.textPrimary,
     marginTop: 1,
   },
@@ -1119,7 +1098,7 @@ const styles = StyleSheet.create({
   },
   placeTypeLabel: {
     fontSize: 10,
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
     textTransform: 'uppercase',
     fontWeight: '700',
   },
@@ -1149,7 +1128,7 @@ const styles = StyleSheet.create({
     color: THEME.colors.textSecondary,
   },
   seatsNumber: {
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.primary,
   },
   mapTitleRow: {
@@ -1190,7 +1169,7 @@ const styles = StyleSheet.create({
   },
   mpBadgeText: {
     color: '#1E293B',
-    fontWeight: '800',
+    fontWeight: '700',
     fontSize: 11,
   },
   mpContent: {
@@ -1208,7 +1187,7 @@ const styles = StyleSheet.create({
   },
   mpCoords: {
     fontSize: 10,
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
     marginTop: 2,
   },
   notesBox: {
@@ -1342,7 +1321,7 @@ const styles = StyleSheet.create({
   },
   acceptedTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.success,
   },
   acceptedSubtitle: {
@@ -1365,7 +1344,7 @@ const styles = StyleSheet.create({
   },
   pendingTitle: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.accentDark,
   },
   pendingSubtitle: {
@@ -1378,7 +1357,7 @@ const styles = StyleSheet.create({
     borderRadius: THEME.borderRadius.md, backgroundColor: THEME.colors.primary, marginTop: 12,
     borderWidth: 2, borderColor: THEME.colors.accent,
   },
-  liveBtnText: { fontSize: 15, fontWeight: '800', color: '#fff' },
+  liveBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#86EFAC' },
   finishBtn: {
     flexDirection: 'row',
@@ -1395,7 +1374,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: THEME.colors.border,
   },
-  finishBtnText: { fontSize: 14, fontWeight: '800', color: THEME.colors.textInverse },
+  finishBtnText: { fontSize: 14, fontWeight: '700', color: THEME.colors.textInverse },
   finishBtnTextDisabled: { color: THEME.colors.textMuted, fontWeight: '700', fontSize: 13 },
   editBtn: {
     flexDirection: 'row',
@@ -1408,7 +1387,7 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.primary,
     marginTop: 10,
   },
-  editBtnText: { fontSize: 14, fontWeight: '800', color: THEME.colors.primary },
+  editBtnText: { fontSize: 14, fontWeight: '700', color: THEME.colors.primary },
   editHint: { fontSize: 12, color: THEME.colors.textSecondary, marginTop: 10, textAlign: 'center' },
 });
 

@@ -23,3 +23,16 @@ export function formatKg(kg: number): string {
 
 /** Kilómetros: 1 decimal (12,345.6 km). */
 export const formatKm = (km: number) => `${formatNumber(km, 1)} km`;
+
+/**
+ * Hora en formato de 12 horas como se escribe en español: "1:03 a. m.".
+ * No depende del ICU del dispositivo (que varía entre "a.m.", "a. m." y "a.\u202fm.").
+ * Usa espacios duros para que la hora no se parta en dos líneas.
+ */
+export function formatTime(value: string | number | Date): string {
+  const d = value instanceof Date ? value : new Date(value);
+  const h = d.getHours();
+  const m = String(d.getMinutes()).padStart(2, '0');
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${m}\u00A0${h < 12 ? 'a.\u00A0m.' : 'p.\u00A0m.'}`;
+}

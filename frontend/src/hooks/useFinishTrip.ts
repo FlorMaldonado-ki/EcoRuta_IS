@@ -5,13 +5,13 @@
 import { useState } from 'react';
 import { canFinishTrip, errorMessage, finishTrip, type FinishTripResult } from '../services/tripService';
 import { confirmAction, notify } from '../utils/notify';
-import { formatKg, formatKm } from '../utils/format';
+import { formatKg, formatKm, formatTime } from '../utils/format';
 import { useImpact } from './useImpact';
 import { useNotifications } from './useNotifications';
 import type { TripDTO, UserDTO } from '../types/api';
 
 const horaLocal = (iso: string) =>
-  new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  formatTime(iso);
 
 export function useFinishTrip(currentUser: UserDTO, onFinished?: (result: FinishTripResult) => void) {
   const { invalidate } = useImpact();
