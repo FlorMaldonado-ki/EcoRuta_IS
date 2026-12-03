@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header } from '../components/Header';
 import { InteractiveMap } from '../components/InteractiveMap';
 import { InputField } from '../components/InputField';
@@ -19,6 +20,7 @@ import { canStartTrip } from '../services/trackingService';
 import { TripImpactBadge } from '../components/TripImpactBadge';
 import { TripPeopleSection } from '../components/trust/TripPeopleSection';
 import { DriverAvatar } from '../components/DriverAvatar';
+import { DriverRating } from '../components/trust/DriverRating';
 import { confirmAction } from '../utils/notify';
 import { useNotifications } from '../hooks/useNotifications';
 import { formatDistanceKm, formatDurationMin, estimateSourceLabel } from '../utils/tripEstimate';
@@ -58,6 +60,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
   onOpenProfile,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const insets = useSafeAreaInsets();
   // Al finalizar, el detalle muestra el viaje ya finalizado con su CO₂.
   const { requestFinish, finishingId } = useFinishTrip(currentUser, (r) => onTripUpdated(r.trip));
   const { showAlert } = useNotifications();
@@ -218,7 +221,10 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
     );
   };
 
+  const seatsText = `${trip.seatsAvailable} ${trip.seatsAvailable === 1 ? 'lugar libre' : 'lugares libres'}`;
+
   return (
+    <View style={styles.flex1}>
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Header subtitle="Detalles del Viaje" />
 
@@ -255,8 +261,11 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
             <Text style={styles.driverAffiliation}>
               {trip.driver.affiliation || 'Comunidad TecNM Campus Morelia'}
             </Text>
-            <View style={styles.roleTag}>
-              <Text style={styles.roleTagText}>Conductor Verificado</Text>
+            <View style={styles.trustRow}>
+              <DriverRating rating={trip.driver.ratingAverage} size="md" />
+              <View style={styles.roleTag}>
+                <Text style={styles.roleTagText}>Conductor verificado</Text>
+              </View>
             </View>
           </View>
         </View>
@@ -699,40 +708,58 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
               Este viaje ha completado su capacidad de asientos.
             </Text>
           </View>
-        ) : (
-          <View>
-            {!joinReady && (
-              <Text style={styles.joinMissing}>
-                {joinChoice?.kind === 'proposed'
-                  ? 'Toca el mapa para marcar tu punto de unión.'
-                  : 'Elige arriba dónde te unirás al viaje.'}
-              </Text>
-            )}
-            {joinReady && chosenLabel() && (
-              <Text style={styles.joinChosen}>Te unirás en: {chosenLabel()}</Text>
-            )}
-            <TouchableOpacity
-              style={[styles.requestButton, (isSubmitting || !joinReady) && styles.requestButtonDisabled]}
-              onPress={handleRequestTrip}
-              disabled={isSubmitting || !joinReady}
-              activeOpacity={0.85}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <MaterialCommunityIcons name="car-seat" size={22} color="#FFFFFF" />
-                  <Text style={styles.requestButtonText}>Solicitar viaje</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-        )}
+        ) : null}
       </View>
 
       {/* Calificar y reportar a las personas del viaje (módulo 3.1.5) */}
       <TripPeopleSection trip={trip} isDriver={isDriver} isAccepted={isAccepted} onOpenProfile={onOpenProfile} />
     </ScrollView>
+
+    {/* Barra fija: la acción principal siempre a la vista, al alcance del pulgar. */}
+    {canChooseJoin && (
+      <View style={[styles.requestBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        {errorMessage ? (
+          <Text style={styles.requestBarError} numberOfLines={2}>
+            {errorMessage}
+          </Text>
+        ) : !joinReady ? (
+          <Text style={styles.joinMissing}>
+            {joinChoice?.kind === 'proposed'
+              ? 'Toca el mapa para marcar tu punto de unión.'
+              : 'Elige arriba dónde te unirás al viaje.'}
+          </Text>
+        ) : chosenLabel() ? (
+          <Text style={styles.joinChosen} numberOfLines={1}>
+            Te unirás en: {chosenLabel()}
+          </Text>
+        ) : null}
+        <View style={styles.requestBarRow}>
+          <View style={styles.requestBarSummary}>
+            <Text style={styles.requestBarTime}>{timeFormatted}</Text>
+            <Text style={styles.requestBarSeats}>{seatsText}</Text>
+          </View>
+          <TouchableOpacity
+            style={[styles.requestButton, styles.requestBarButton, (isSubmitting || !joinReady) && styles.requestButtonDisabled]}
+            onPress={handleRequestTrip}
+            disabled={isSubmitting || !joinReady}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`Solicitar viaje de las ${timeFormatted}`}
+            accessibilityState={{ disabled: isSubmitting || !joinReady, busy: isSubmitting }}
+          >
+            {isSubmitting ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <MaterialCommunityIcons name="car-seat" size={22} color="#FFFFFF" />
+                <Text style={styles.requestButtonText}>Solicitar viaje</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+    )}
+    </View>
   );
 };
 
@@ -832,18 +859,16 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   joinMissing: {
-    fontSize: 12,
-    color: THEME.colors.warning,
-    fontWeight: '700',
+    fontSize: 13,
+    color: THEME.colors.textPrimary,
+    fontWeight: '500',
     textAlign: 'center',
-    marginBottom: 8,
   },
   joinChosen: {
-    fontSize: 12,
+    fontSize: 13,
     color: THEME.colors.primary,
-    fontWeight: '700',
+    fontWeight: '600',
     textAlign: 'center',
-    marginBottom: 8,
   },
   waitlistNotice: {
     flexDirection: 'row',
@@ -953,13 +978,19 @@ const styles = StyleSheet.create({
     color: THEME.colors.textSecondary,
     marginTop: 2,
   },
+  trustRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 6,
+  },
   roleTag: {
     backgroundColor: THEME.colors.primarySoft,
     alignSelf: 'flex-start',
     paddingVertical: 2,
     paddingHorizontal: 8,
     borderRadius: THEME.borderRadius.pill,
-    marginTop: 6,
   },
   roleTagText: {
     fontSize: 11,
@@ -1218,6 +1249,42 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: THEME.borderRadius.lg,
     ...THEME.shadows.hover,
+  },
+  requestBar: {
+    backgroundColor: THEME.colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: THEME.colors.borderSubtle,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    gap: 6,
+  },
+  requestBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  requestBarSummary: {
+    flexShrink: 0,
+  },
+  requestBarTime: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: THEME.colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  requestBarSeats: {
+    fontSize: 13,
+    color: THEME.colors.success,
+    fontWeight: '600',
+  },
+  requestBarButton: {
+    flex: 1,
+    minHeight: 50,
+  },
+  requestBarError: {
+    fontSize: 13,
+    color: THEME.colors.error,
+    textAlign: 'center',
   },
   requestButtonDisabled: {
     opacity: 0.6,

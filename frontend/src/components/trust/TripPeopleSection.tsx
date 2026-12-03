@@ -44,8 +44,9 @@ export const TripPeopleSection: React.FC<Props> = ({ trip, isDriver, isAccepted,
   const tripRef = { origin: trip.origin.text, destination: trip.destination.text, departureAt: trip.departureAt };
 
   // Solicitud no aceptada: sin lista de participantes, pero se puede reportar al conductor.
+  // Sin solicitud ('none') no hay relación con el conductor: no se muestra el reporte.
   if (!participa) {
-    if (!trip.userReservationStatus || isDriver) return null;
+    if (!trip.userReservationStatus || trip.userReservationStatus === 'none' || isDriver) return null;
     const driver: PersonRef = { id: trip.driver.id, fullName: trip.driver.fullName, photoUrl: trip.driver.photoUrl ?? null };
     const yaReportado = reportedIds.includes(driver.id);
     return (
