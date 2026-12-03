@@ -116,7 +116,7 @@ export const MyDocumentsScreen: React.FC<Props> = ({ onBack }) => {
       title="Mis documentos"
       subtitle="El administrador revisa tu documento institucional. Aquí ves el resultado."
       onBack={onBack}
-      backLabel="Volver al inicio"
+      backLabel="Volver"
       refreshing={loading}
       onRefresh={cargar}
     >

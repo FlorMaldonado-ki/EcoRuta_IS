@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
@@ -9,7 +8,9 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Header } from '../components/Header';
 import { NotificationBell } from '../components/NotificationBell';
-import { NavigationDrawer, AppNavScreen } from '../components/NavigationDrawer';
+import { BottomTabBar, type TabKey } from '../components/nav/BottomTabBar';
+import { SafetyScreen } from './SafetyScreen';
+import { ProfileScreen } from './ProfileScreen';
 import { PassengerSearchScreen } from './PassengerSearchScreen';
 import { TripDetailScreen } from './TripDetailScreen';
 import { DriverProfileVehicleScreen } from './DriverProfileVehicleScreen';
@@ -67,7 +68,23 @@ type ActiveScreen =
   | 'emergency_contact'
   | 'admin'
   | 'live_trip'
-  | 'user_profile';
+  | 'user_profile'
+  | 'safety'
+  | 'profile';
+
+/** Pantalla raíz de cada pestaña de la barra inferior. */
+const TAB_SCREEN: Record<TabKey, ActiveScreen> = {
+  home: 'home',
+  trips: 'my_trips',
+  safety: 'safety',
+  profile: 'profile',
+};
+const SCREEN_TAB: Partial<Record<ActiveScreen, TabKey>> = {
+  home: 'home',
+  my_trips: 'trips',
+  safety: 'safety',
+  profile: 'profile',
+};
 
 /** Pantalla a la que lleva cada sección con insignia. */
 const SECTION_SCREEN: Record<NotifSection, ActiveScreen> = {
@@ -101,7 +118,10 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
   const [detailReturnTo, setDetailReturnTo] = useState<ActiveScreen>('passenger_search');
   const [currentRoute, setCurrentRoute] = useState<DriverRoute | null>(null);
   const [routeReturnTo, setRouteReturnTo] = useState<ActiveScreen>('home');
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Última pestaña visitada: las subpantallas regresan a ella.
+  const [lastTab, setLastTab] = useState<TabKey>('home');
+  // A dónde regresa "Publicar viaje": a la pestaña si se abrió desde ahí, o a la prueba de ruta.
+  const [publishReturnTo, setPublishReturnTo] = useState<ActiveScreen>('driver_test_route');
   // RF-31 · viaje en curso que se está siguiendo y a dónde regresar
   const [liveTrip, setLiveTrip] = useState<TripDTO | null>(null);
   const [liveReturnTo, setLiveReturnTo] = useState<ActiveScreen>('my_trips');
@@ -133,7 +153,8 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
 
   const navigate = (screen: ActiveScreen) => {
     setActiveScreen(screen);
-    setDrawerOpen(false);
+    const tab = SCREEN_TAB[screen];
+    if (tab) setLastTab(tab);
     // Al entrar a una sección su insignia se da por vista.
     const section = SCREEN_SECTION[screen];
     if (section) markSectionSeen(section);
@@ -145,42 +166,41 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
     return () => registerNavigator(null);
   });
 
-  const handleDrawerNavigate = (screen: AppNavScreen) => {
-    if (screen === 'notifications') {
-      openCenter();
-      setDrawerOpen(false);
-      return;
-    }
-    const map: Partial<Record<AppNavScreen, ActiveScreen>> = {
-      home: 'home',
-      my_impact: 'my_impact',
-      passenger_search: 'passenger_search',
-      publish_trip: 'publish_trip',
-      driver_route: 'driver_route_setup',
-      driver_test_route: 'driver_test_route',
-      driver_requests: 'driver_requests',
-      my_trips: 'my_trips',
-      driver_profile_vehicle: 'driver_profile_vehicle',
-      my_ratings: 'my_ratings',
-      my_documents: 'my_documents',
-      emergency_contact: 'emergency_contact',
-      ...(isAdmin ? { admin: 'admin' as const } : {}),
-    };
-    const target = map[screen];
-    if (target) navigate(target);
-    setDrawerOpen(false);
-  };
-
   const openLive = (trip: TripDTO, returnTo: ActiveScreen) => {
     setLiveTrip(trip);
     setLiveReturnTo(returnTo);
     setActiveScreen('live_trip');
   };
 
+  /** Regresa a la pestaña desde la que se abrió la subpantalla. */
   const goHome = () => {
-    setActiveScreen('home');
+    setActiveScreen(TAB_SCREEN[lastTab]);
     setSelectedTrip(null);
   };
+
+  /** Ruta habitual: si ya existe se prueba, si no se configura (como hacía el menú lateral). */
+  const openDriverRoute = () => {
+    setRouteReturnTo(TAB_SCREEN[lastTab]);
+    navigate(getDriverRoute() ? 'driver_test_route' : 'driver_route_setup');
+  };
+
+  const openPublish = (returnTo: ActiveScreen) => {
+    setPublishReturnTo(returnTo);
+    navigate('publish_trip');
+  };
+
+  /** Envuelve una pantalla raíz con la barra inferior. */
+  const withTabs = (tab: TabKey, screen: React.ReactNode) => (
+    <View style={styles.tabLayout}>
+      <View style={styles.tabContent}>{screen}</View>
+      <BottomTabBar
+        active={tab}
+        onSelect={(t) => navigate(TAB_SCREEN[t])}
+        onSearch={() => navigate('passenger_search')}
+        onPublish={() => openPublish(TAB_SCREEN[tab])}
+      />
+    </View>
+  );
 
   // ── Subpantallas ────────────────────────────────────────────────
   if (activeScreen === 'passenger_search') {
@@ -280,7 +300,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
         currentUser={user}
         route={route}
         onBack={() => navigate('driver_route_setup')}
-        onSuccessFinished={() => navigate('publish_trip')}
+        onSuccessFinished={() => openPublish('driver_test_route')}
       />
     );
   }
@@ -289,7 +309,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
     return (
       <PublishTripScreen
         currentUser={user}
-        onBack={() => navigate('driver_test_route')}
+        onBack={() => navigate(publishReturnTo)}
         onGoToVehicleSetup={() => navigate('driver_profile_vehicle')}
         onGoToRouteSetup={() => {
           setRouteReturnTo('driver_profile_vehicle');
@@ -358,22 +378,54 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
   }
 
   if (activeScreen === 'my_trips') {
-    return (
+    return withTabs(
+      'trips',
       <MyTripsScreen
         currentUser={user}
-        onBack={goHome}
         onSelectTripDetail={(trip) => {
           setSelectedTrip(trip);
           setDetailReturnTo('my_trips');
           setActiveScreen('trip_detail');
         }}
         onGoToRequests={() => navigate('driver_requests')}
-        onGoToPublishTrip={() => navigate('publish_trip')}
+        onGoToPublishTrip={() => openPublish('my_trips')}
         onEditTrip={(t) => startEditing(t, 'my_trips')}
         onOpenLive={(t) => openLive(t, 'my_trips')}
-      />
+      />,
     );
   }
+
+  if (activeScreen === 'safety') {
+    return withTabs(
+      'safety',
+      <SafetyScreen
+        currentUser={user}
+        onOpenNotifications={openCenter}
+        onOpenEmergencyContact={() => navigate('emergency_contact')}
+        onOpenRatings={() => navigate('my_ratings')}
+        onOpenMyTrips={() => navigate('my_trips')}
+        onOpenLive={(t) => openLive(t, 'safety')}
+      />,
+    );
+  }
+
+  if (activeScreen === 'profile') {
+    return withTabs(
+      'profile',
+      <ProfileScreen
+        currentUser={user}
+        onOpenNotifications={openCenter}
+        onOpenVehicle={() => navigate('driver_profile_vehicle')}
+        onOpenRoute={openDriverRoute}
+        onOpenRequests={() => navigate('driver_requests')}
+        onOpenDocuments={() => navigate('my_documents')}
+        onOpenImpact={() => navigate('my_impact')}
+        onOpenAdmin={() => navigate('admin')}
+        onLogout={onLogout}
+      />,
+    );
+  }
+
 
   // ── Inicio (agenda) ───────────────────────────────────────────────────────
   const openAgendaTrip = (item: AgendaTrip) => {
@@ -409,20 +461,11 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
     });
   }
 
-  return (
+  return withTabs(
+    'home',
     <>
-      <NavigationDrawer
-        visible={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        onNavigate={handleDrawerNavigate}
-        currentUser={user}
-        currentScreen="home"
-        onLogout={onLogout}
-      />
-
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <Header
-          onOpenMenu={() => setDrawerOpen(true)}
           showCampusBadge={false}
           rightElement={
             <View style={styles.headerActions}>
@@ -468,7 +511,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
             status={agenda.status}
             error={agenda.error}
             onOpen={openAgendaTrip}
-            onEmptyAction={() => navigate(role === 'driver' ? 'publish_trip' : 'passenger_search')}
+            onEmptyAction={() => (role === 'driver' ? openPublish('home') : navigate('passenger_search'))}
             onRetry={agenda.reload}
           />
 
@@ -484,7 +527,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
               icon="car-arrow-right"
               title="Publicar viaje"
               sub="Ofrece tus lugares"
-              onPress={() => navigate('publish_trip')}
+              onPress={() => openPublish('home')}
             />
           </View>
 
@@ -498,19 +541,9 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
             onRetry={refreshImpact}
           />
 
-          <TouchableOpacity
-            style={styles.logoutBtn}
-            onPress={onLogout}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Cerrar sesión"
-          >
-            <MaterialCommunityIcons name="logout" size={18} color={THEME.colors.error} />
-            <Text style={styles.logoutBtnText}>Cerrar sesión</Text>
-          </TouchableOpacity>
         </View>
       </ScrollView>
-    </>
+    </>,
   );
 };
 
@@ -542,20 +575,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
-  logoutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    minHeight: 48,
-    borderRadius: THEME.borderRadius.md,
-    borderWidth: 1,
-    borderColor: THEME.colors.errorBorder,
-    backgroundColor: THEME.colors.surface,
+  tabLayout: {
+    flex: 1,
   },
-  logoutBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: THEME.colors.error,
+  tabContent: {
+    flex: 1,
   },
 });

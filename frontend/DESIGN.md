@@ -247,7 +247,7 @@ Esquinas suaves en todo: 10px en botones y campos, 14px en tarjetas, 20px en bot
 
 ### Navigation
 - **Header:** la firma de la app. Bloque guinda con esquinas inferiores curvas de 24px, menú hamburguesa en un círculo blanco al 12%, logo dentro de un círculo con borde dorado, "Eco" en blanco y "Ruta" en dorado (22px, 900), subtítulo "Escolar · Carpooling" y una línea dorada decorativa abajo.
-- **Drawer:** menú lateral (`NavigationDrawer`) para moverse entre secciones.
+- **Barra inferior:** navegación principal de la app (reemplazó al menú lateral). Fondo blanco con línea superior fina; pestañas Inicio, Viajes, Seguridad y Perfil con ícono de 24px y etiqueta de 11px (activa en guinda y 700). Al centro, un botón circular guinda de 56px con borde y "+" dorados que abre la hoja "¿Qué quieres hacer?" con Buscar y Publicar al mismo nivel, para no favorecer a ningún rol. Insignias: Viajes junta novedades de viajes y solicitudes; Perfil, documentos. Las subpantallas ocultan la barra y su "Volver" regresa a la pestaña de origen.
 - **Auth tabs:** pestañas de Iniciar sesión y Registro sobre guinda; la activa lleva ícono y texto dorado.
 
 ### Trip Card (signature)

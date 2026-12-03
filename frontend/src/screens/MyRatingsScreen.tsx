@@ -81,7 +81,7 @@ export const MyRatingsScreen: React.FC<Props> = ({ currentUser, onBack, onGoToMy
       title="Mis calificaciones"
       subtitle="Lo que opinan quienes viajaron contigo y lo que tú escribiste."
       onBack={onBack}
-      backLabel="Volver al inicio"
+      backLabel="Volver"
       refreshing={loading}
       onRefresh={() => load(1)}
     >
