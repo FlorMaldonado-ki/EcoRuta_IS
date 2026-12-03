@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { THEME } from '../constants/theme';
 import type { TripDTO } from '../types/api';
 import { formatTripEstimate } from '../utils/tripEstimate';
+import { DriverRating } from './trust/DriverRating';
 import { DriverAvatar } from './DriverAvatar';
 
 interface TripCardProps {
@@ -91,6 +92,7 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
                 {trip.driver.fullName}
               </Text>
               <MaterialCommunityIcons name="shield-check" size={14} color={THEME.colors.primary} />
+              <DriverRating rating={trip.driver.ratingAverage} />
             </View>
 
             <View style={styles.vehicleRow}>
