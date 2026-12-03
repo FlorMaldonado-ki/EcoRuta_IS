@@ -546,7 +546,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
               >
                 <MaterialCommunityIcons name="plus-circle-outline" size={20} color={THEME.colors.textInverse} />
                 <Text style={[styles.shortcutBtnText, { color: THEME.colors.textInverse }]}>
-                  Registrar Viaje
+                  Publicar viaje
                 </Text>
               </TouchableOpacity>
             </View>
@@ -572,9 +572,19 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                 const isFinishing = finishingId === trip.id;
                 const isUpcoming = trip.status === 'published' && new Date(trip.departureAt).getTime() > Date.now();
                 const readyToFinish = canFinishTrip(trip);
+                const pending = trip.pendingRequests ?? 0;
+                const accepted = trip.acceptedPassengers ?? 0;
 
                 return (
-                  <View key={trip.id} style={styles.tripCard}>
+                  <TouchableOpacity
+                    key={trip.id}
+                    style={styles.tripCard}
+                    onPress={() => onSelectTripDetail(trip)}
+                    activeOpacity={0.85}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Viaje ${trip.direction === 'to_campus' ? 'hacia el campus' : 'desde el campus'} del ${date} a las ${time}`}
+                    accessibilityHint="Abre el detalle del viaje"
+                  >
                     <View style={styles.tripCardHeader}>
                       <View style={styles.driverCol}>
                         <Text style={styles.driverName}>
@@ -645,9 +655,15 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                         <Text style={styles.timeTagText}>{date}</Text>
                       </View>
                       <View style={styles.timeTag}>
-                        <MaterialCommunityIcons name="account-clock" size={14} color={THEME.colors.accent} />
+                        <MaterialCommunityIcons name="account-clock" size={14} color={THEME.colors.accentDark} />
                         <Text style={styles.timeTagText}>
-                          {trip.pendingRequests ?? 0} solicitudes · {trip.acceptedPassengers ?? 0} aceptados
+                          {pending} {pending === 1 ? 'solicitud' : 'solicitudes'}
+                        </Text>
+                      </View>
+                      <View style={styles.timeTag}>
+                        <MaterialCommunityIcons name="account-check" size={14} color={THEME.colors.success} />
+                        <Text style={styles.timeTagText}>
+                          {accepted} {accepted === 1 ? 'aceptado' : 'aceptados'}
                         </Text>
                       </View>
                     </View>
@@ -664,13 +680,13 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                     {trip.status === 'finished' ? (
                       <View style={styles.tripCardActions}>
                         <TouchableOpacity
-                          style={styles.detailBtn}
+                          style={styles.secondaryBtn}
                           onPress={() => onSelectTripDetail(trip)}
                           activeOpacity={0.8}
                           accessibilityRole="button"
                         >
                           <MaterialCommunityIcons name="account-group-outline" size={16} color={THEME.colors.primary} />
-                          <Text style={styles.detailBtnText}>Ver detalle y pasajeros</Text>
+                          <Text style={styles.secondaryBtnText}>Calificar y ver pasajeros</Text>
                         </TouchableOpacity>
                       </View>
                     ) : null}
@@ -705,20 +721,26 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                       </TouchableOpacity>
                     ) : null}
 
-                    {/* Acciones de Conductor */}
+                    {/* Acciones de Conductor: con solicitudes, revisarlas es lo principal; editar es secundario
+                        y cancelar queda como texto (pide confirmación). El detalle se abre tocando la tarjeta. */}
+                    {isUpcoming && pending > 0 && (
+                      <TouchableOpacity
+                        style={[styles.detailBtn, styles.requestsBtn]}
+                        onPress={onGoToRequests}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Revisar ${pending} ${pending === 1 ? 'solicitud' : 'solicitudes'}`}
+                      >
+                        <MaterialCommunityIcons name="account-multiple-check-outline" size={18} color={THEME.colors.textInverse} />
+                        <Text style={styles.detailBtnText}>
+                          Revisar {pending === 1 ? 'solicitud' : `${pending} solicitudes`}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                     {isUpcoming && (
                       <View style={styles.tripCardActions}>
                         <TouchableOpacity
-                          style={styles.detailBtn}
-                          onPress={() => onSelectTripDetail(trip)}
-                          activeOpacity={0.8}
-                        >
-                          <MaterialCommunityIcons name="map-search-outline" size={16} color={THEME.colors.primary} />
-                          <Text style={styles.detailBtnText}>Ver detalle</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={styles.detailBtn}
+                          style={[styles.secondaryBtn, styles.secondaryBtnWide]}
                           onPress={() => handleEdit(trip)}
                           disabled={isActing}
                           activeOpacity={0.8}
@@ -726,59 +748,50 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                           accessibilityLabel="Editar viaje"
                         >
                           <MaterialCommunityIcons name="pencil-outline" size={16} color={THEME.colors.primary} />
-                          <Text style={styles.detailBtnText}>Editar</Text>
+                          <Text style={styles.secondaryBtnText}>Editar</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
-                          style={styles.cancelTripBtn}
+                          style={styles.cancelSeatBtn}
                           onPress={() => setCancelTripTarget(trip)}
                           disabled={isActing}
                           activeOpacity={0.8}
+                          accessibilityRole="button"
+                          accessibilityLabel="Cancelar viaje"
                         >
-                          {isActing ? <ActivityIndicator size="small" color={THEME.colors.error} /> : null}
-                          <MaterialCommunityIcons name="cancel" size={16} color={THEME.colors.error} />
-                          <Text style={styles.cancelTripBtnText}>Cancelar</Text>
+                          {isActing ? (
+                            <ActivityIndicator size="small" color={THEME.colors.error} />
+                          ) : (
+                            <MaterialCommunityIcons name="close-circle-outline" size={16} color={THEME.colors.error} />
+                          )}
+                          <Text style={styles.cancelSeatBtnText}>Cancelar</Text>
                         </TouchableOpacity>
                       </View>
                     )}
 
-                    {(isUpcoming || readyToFinish) && (
+                    {/* Finalizar solo aparece cuando ya se puede; antes, una pista de cuándo. */}
+                    {readyToFinish ? (
                       <View style={styles.finishRow}>
-                        {readyToFinish ? (
-                          <TouchableOpacity
-                            style={styles.detailBtn}
-                            onPress={() => onSelectTripDetail(trip)}
-                            activeOpacity={0.8}
-                          >
-                            <MaterialCommunityIcons name="map-search-outline" size={16} color={THEME.colors.primary} />
-                            <Text style={styles.detailBtnText}>Ver detalle</Text>
-                          </TouchableOpacity>
-                        ) : null}
                         <TouchableOpacity
-                          style={[styles.finishBtn, !readyToFinish && styles.finishBtnDisabled]}
+                          style={styles.finishBtn}
                           onPress={() => requestFinish(trip)}
-                          disabled={!readyToFinish || isFinishing}
+                          disabled={isFinishing}
                           activeOpacity={0.8}
                           accessibilityRole="button"
-                          accessibilityState={{ disabled: !readyToFinish }}
                           accessibilityLabel="Finalizar viaje"
                         >
                           {isFinishing ? (
                             <ActivityIndicator size="small" color={THEME.colors.textInverse} />
                           ) : (
-                            <MaterialCommunityIcons
-                              name="flag-checkered"
-                              size={16}
-                              color={readyToFinish ? THEME.colors.textInverse : THEME.colors.textMuted}
-                            />
+                            <MaterialCommunityIcons name="flag-checkered" size={16} color={THEME.colors.textInverse} />
                           )}
-                          <Text style={[styles.finishBtnText, !readyToFinish && styles.finishBtnTextDisabled]}>
-                            {readyToFinish ? 'Finalizar viaje' : `Finalizar desde las ${time}`}
-                          </Text>
+                          <Text style={styles.finishBtnText}>Finalizar viaje</Text>
                         </TouchableOpacity>
                       </View>
-                    )}
-                  </View>
+                    ) : isUpcoming ? (
+                      <Text style={styles.finishHint}>Podrás finalizarlo a partir de las {time}</Text>
+                    ) : null}
+                  </TouchableOpacity>
                 );
               })
             )}
@@ -1140,6 +1153,7 @@ const styles = StyleSheet.create({
   },
   timeRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     marginBottom: 12,
@@ -1182,6 +1196,41 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: THEME.colors.textInverse,
   },
+  secondaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    backgroundColor: THEME.colors.surface,
+    gap: 6,
+  },
+  // Editar no ocupa toda la fila: deja junto a él la acción de texto "Cancelar".
+  secondaryBtnWide: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 'auto',
+    paddingHorizontal: 20,
+  },
+  requestsBtn: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 'auto',
+    marginBottom: 10,
+  },
+  secondaryBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: THEME.colors.primary,
+  },
+  finishHint: {
+    fontSize: 13,
+    color: THEME.colors.textSecondary,
+    marginTop: 8,
+  },
   cancelSeatBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1195,23 +1244,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: THEME.colors.error,
   },
-  cancelTripBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 40,
-    borderRadius: THEME.borderRadius.md,
-    borderWidth: 1,
-    borderColor: THEME.colors.errorBorder,
-    backgroundColor: THEME.colors.errorBg,
-    gap: 6,
-  },
-  cancelTripBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: THEME.colors.error,
-  },
   finishRow: {
     flexDirection: 'row',
     gap: 8,
@@ -1222,23 +1254,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 40,
+    minHeight: 44,
     borderRadius: THEME.borderRadius.md,
     backgroundColor: THEME.colors.success,
     gap: 6,
-  },
-  finishBtnDisabled: {
-    backgroundColor: THEME.colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
   },
   finishBtnText: {
     fontSize: 12,
     fontWeight: '700',
     color: THEME.colors.textInverse,
-  },
-  finishBtnTextDisabled: {
-    color: THEME.colors.textMuted,
   },
   noImpactText: {
     fontSize: 12,

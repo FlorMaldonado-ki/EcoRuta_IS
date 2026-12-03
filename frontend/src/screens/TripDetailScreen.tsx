@@ -249,7 +249,6 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
           <View style={styles.driverInfoText}>
             <View style={styles.nameBadgeRow}>
               <Text style={styles.driverName}>{trip.driver.fullName}</Text>
-              <MaterialCommunityIcons name="shield-check" size={18} color={THEME.colors.accent} />
             </View>
             <Text style={styles.driverAffiliation}>
               {trip.driver.affiliation || 'Comunidad TecNM Campus Morelia'}
@@ -278,9 +277,10 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
               {canViewPlates ? (
                 <Text style={styles.platesValue}>{trip.vehicle.plates || 'Registradas'}</Text>
               ) : (
-                <Text style={styles.platesProtected}>
-                  🔒 Visibles al confirmarse tu lugar
-                </Text>
+                <View style={styles.platesProtectedRow}>
+                  <MaterialCommunityIcons name="lock-outline" size={13} color={THEME.colors.textSecondary} />
+                  <Text style={styles.platesProtected}>Visibles al confirmarse tu lugar</Text>
+                </View>
               )}
             </View>
           </View>
@@ -325,7 +325,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
           <View style={styles.placeRow}>
             <View style={[styles.placeMarker, { backgroundColor: THEME.colors.success }]} />
             <View style={styles.placeTextBox}>
-              <Text style={styles.placeTypeLabel}>Punto de partida (Origen)</Text>
+              <Text style={styles.placeTypeLabel}>Origen</Text>
               <Text style={styles.placeName}>{trip.origin.text}</Text>
             </View>
           </View>
@@ -335,7 +335,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
           <View style={styles.placeRow}>
             <View style={[styles.placeMarker, { backgroundColor: THEME.colors.primary }]} />
             <View style={styles.placeTextBox}>
-              <Text style={styles.placeTypeLabel}>Punto de llegada (Destino)</Text>
+              <Text style={styles.placeTypeLabel}>Destino</Text>
               <Text style={[styles.placeName, { color: THEME.colors.primary }]}>
                 {trip.destination.text}
               </Text>
@@ -1016,10 +1016,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: THEME.colors.textPrimary,
   },
+  platesProtectedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   platesProtected: {
-    fontSize: 11,
+    fontSize: 12,
     color: THEME.colors.textSecondary,
-    fontStyle: 'italic',
   },
   sectionTitle: {
     fontSize: 15,

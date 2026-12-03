@@ -153,8 +153,9 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
 };
 
 const styles = StyleSheet.create({
+  // Lleno: fondo atenuado en vez de opacidad, para que el texto siga legible.
   cardFull: {
-    opacity: 0.6,
+    backgroundColor: THEME.colors.surfaceAlt,
   },
   card: {
     backgroundColor: THEME.colors.surface,
