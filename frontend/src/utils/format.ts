@@ -36,3 +36,20 @@ export function formatTime(value: string | number | Date): string {
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${h12}:${m}\u00A0${h < 12 ? 'a.\u00A0m.' : 'p.\u00A0m.'}`;
 }
+
+/**
+ * Día relativo para viajes: "Hoy", "Mañana" o "jue 4 dic". El mismo criterio en la
+ * búsqueda, el inicio y Mis viajes.
+ */
+export function formatDay(value: string | number | Date): string {
+  const d = value instanceof Date ? value : new Date(value);
+  const today = new Date();
+  const tomorrow = new Date();
+  tomorrow.setDate(today.getDate() + 1);
+  if (d.toDateString() === today.toDateString()) return 'Hoy';
+  if (d.toDateString() === tomorrow.toDateString()) return 'Mañana';
+  return d
+    .toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' })
+    .replace(/\./g, '')
+    .replace(',', '');
+}
