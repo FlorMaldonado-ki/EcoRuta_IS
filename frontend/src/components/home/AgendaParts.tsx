@@ -20,7 +20,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { THEME } from '../../constants/theme';
 import { InteractiveMap } from '../InteractiveMap';
-import { formatKg, formatNumber } from '../../utils/format';
+import { formatKg, formatNumber, formatTime } from '../../utils/format';
 import type { AgendaRole, AgendaTrip } from '../../hooks/useHomeAgenda';
 import type { CommunityImpactDTO, MyImpactDTO, UserDTO } from '../../types/api';
 
@@ -30,8 +30,7 @@ type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /* ── Formato ─────────────────────────────────────────────────────────── */
 
-const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: true });
+const timeOf = (iso: string) => formatTime(iso);
 
 function dayOf(iso: string): string {
   const d = new Date(iso);

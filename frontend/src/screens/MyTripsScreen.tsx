@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Header } from '../components/Header';
+import { formatTime } from '../utils/format';
 import { THEME } from '../constants/theme';
 import {
   getMyTrips,
@@ -187,14 +188,14 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
 
   const formatDateTime = (isoDate: string) => {
     const d = new Date(isoDate);
-    const time = d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    const time = formatTime(d);
     const date = d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
     return { time, date };
   };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Header subtitle="Historial y Viajes en Curso" />
+      <Header subtitle="Mis viajes" compact />
 
       <View style={styles.body}>
         {onBack && (
@@ -268,7 +269,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                 roleMode === 'passenger' && styles.roleTabTextActive,
               ]}
             >
-              Como Pasajero
+              Como pasajero
             </Text>
           </TouchableOpacity>
 
@@ -288,7 +289,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                 roleMode === 'driver' && styles.roleTabTextActive,
               ]}
             >
-              Como Conductor
+              Como conductor
             </Text>
           </TouchableOpacity>
         </View>
@@ -308,7 +309,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                 statusFilter === 'active' && styles.statusChipTextActive,
               ]}
             >
-              Próximos / Activos
+              Próximos y activos
             </Text>
           </TouchableOpacity>
 
@@ -501,8 +502,8 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                         onPress={() => onSelectTripDetail(trip)}
                         activeOpacity={0.8}
                       >
-                        <MaterialCommunityIcons name="map-search-outline" size={16} color={THEME.colors.primary} />
-                        <Text style={styles.detailBtnText}>Ver en Mapa</Text>
+                        <MaterialCommunityIcons name="map-search-outline" size={16} color={THEME.colors.textInverse} />
+                        <Text style={styles.detailBtnText}>Ver detalle</Text>
                       </TouchableOpacity>
 
                       {(isAccepted || isPending) && trip.status === 'published' && (
@@ -513,7 +514,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                           activeOpacity={0.8}
                         >
                           <MaterialCommunityIcons name="close-circle-outline" size={16} color={THEME.colors.error} />
-                          <Text style={styles.cancelSeatBtnText}>Cancelar Lugar</Text>
+                          <Text style={styles.cancelSeatBtnText}>Cancelar lugar</Text>
                         </TouchableOpacity>
                       )}
                     </View>
@@ -535,7 +536,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                 activeOpacity={0.8}
               >
                 <MaterialCommunityIcons name="account-clock" size={20} color={THEME.colors.primary} />
-                <Text style={styles.shortcutBtnText}>Solicitudes Recibidas</Text>
+                <Text style={styles.shortcutBtnText}>Solicitudes recibidas</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -577,7 +578,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                     <View style={styles.tripCardHeader}>
                       <View style={styles.driverCol}>
                         <Text style={styles.driverName}>
-                          {trip.direction === 'to_campus' ? 'Hacia el Campus' : 'Desde el Campus'}
+                          {trip.direction === 'to_campus' ? 'Hacia el campus' : 'Desde el campus'}
                         </Text>
                         <Text style={styles.driverCar}>
                           {trip.seatsAvailable} de {trip.seatsTotal} lugares libres
@@ -798,7 +799,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
               <View style={styles.lateNoticeBox}>
                 <MaterialCommunityIcons name="clock-alert" size={18} color={THEME.colors.error} />
                 <Text style={styles.lateNoticeText}>
-                  <Text style={{ fontWeight: '800' }}>Cancelación tardía:</Text> Faltan menos de 20 minutos para la salida programada del viaje. Esta cancelación se registrará como aviso tardío.
+                  <Text style={{ fontWeight: '700' }}>Cancelación tardía:</Text> Faltan menos de 20 minutos para la salida programada del viaje. Esta cancelación se registrará como aviso tardío.
                 </Text>
               </View>
             ) : (
@@ -850,7 +851,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                 style={[styles.modalConfirmBtn, { backgroundColor: THEME.colors.error }]}
                 onPress={handleConfirmCancelTrip}
               >
-                <Text style={styles.modalConfirmBtnText}>Cancelar Viaje</Text>
+                <Text style={styles.modalConfirmBtnText}>Cancelar viaje</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -866,7 +867,7 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.primary, borderRadius: THEME.borderRadius.lg,
     paddingVertical: 12, marginTop: 12, borderWidth: 2, borderColor: THEME.colors.accent,
   },
-  liveBtnText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  liveBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#86EFAC' },
   container: {
     flex: 1,
@@ -962,7 +963,7 @@ const styles = StyleSheet.create({
   roleTabText: {
     fontSize: 13,
     fontWeight: '700',
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
   },
   roleTabTextActive: {
     color: THEME.colors.primary,
@@ -1013,7 +1014,7 @@ const styles = StyleSheet.create({
   },
   shortcutBtnText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.primary,
   },
   emptyCard: {
@@ -1029,7 +1030,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.textPrimary,
   },
   emptySubtitle: {
@@ -1060,7 +1061,7 @@ const styles = StyleSheet.create({
   },
   driverName: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.textPrimary,
   },
   driverCar: {
@@ -1075,7 +1076,7 @@ const styles = StyleSheet.create({
   },
   badgePillText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   platesContainer: {
     marginBottom: 10,
@@ -1095,7 +1096,7 @@ const styles = StyleSheet.create({
     color: THEME.colors.textPrimary,
   },
   platesCode: {
-    fontWeight: '900',
+    fontWeight: '700',
     letterSpacing: 1,
     color: THEME.colors.primary,
   },
@@ -1111,7 +1112,7 @@ const styles = StyleSheet.create({
   },
   platesProtectedText: {
     fontSize: 10,
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
     fontStyle: 'italic',
   },
   tripRouteBox: {
@@ -1164,38 +1165,34 @@ const styles = StyleSheet.create({
     borderTopColor: THEME.colors.border,
     paddingTop: 12,
   },
+  // "Ver detalle" es la acción principal; cancelar queda como acción secundaria de texto
+  // (pide confirmación), para que no pese lo mismo que la principal.
   detailBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 40,
+    minHeight: 44,
     borderRadius: THEME.borderRadius.md,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    backgroundColor: THEME.colors.surface,
+    backgroundColor: THEME.colors.primary,
     gap: 6,
   },
   detailBtnText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
-    color: THEME.colors.primary,
+    color: THEME.colors.textInverse,
   },
   cancelSeatBtn: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 40,
-    borderRadius: THEME.borderRadius.md,
-    borderWidth: 1,
-    borderColor: THEME.colors.errorBorder,
-    backgroundColor: THEME.colors.errorBg,
+    minHeight: 44,
+    paddingHorizontal: 12,
     gap: 6,
   },
   cancelSeatBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     color: THEME.colors.error,
   },
   cancelTripBtn: {
@@ -1237,7 +1234,7 @@ const styles = StyleSheet.create({
   },
   finishBtnText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.textInverse,
   },
   finishBtnTextDisabled: {
@@ -1245,7 +1242,7 @@ const styles = StyleSheet.create({
   },
   noImpactText: {
     fontSize: 12,
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
     marginTop: 8,
   },
   modalOverlay: {
@@ -1284,7 +1281,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.textPrimary,
     textAlign: 'center',
     marginBottom: 8,
@@ -1341,7 +1338,7 @@ const styles = StyleSheet.create({
   },
   modalConfirmBtnText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: THEME.colors.textInverse,
   },
 });

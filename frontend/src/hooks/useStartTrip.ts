@@ -9,9 +9,10 @@ import { errorMessage } from '../services/tripService';
 import { confirmAction, notify } from '../utils/notify';
 import { useNotifications } from './useNotifications';
 import type { TripDTO } from '../types/api';
+import { formatTime } from '../utils/format';
 
 const horaLocal = (iso: string) =>
-  new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  formatTime(iso);
 
 export function useStartTrip(onStarted: (trip: TripDTO) => void) {
   const { showAlert } = useNotifications();

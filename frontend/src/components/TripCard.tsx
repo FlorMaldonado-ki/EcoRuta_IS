@@ -5,6 +5,7 @@ import { THEME } from '../constants/theme';
 import type { TripDTO } from '../types/api';
 import { formatTripEstimate } from '../utils/tripEstimate';
 import { DriverRating } from './trust/DriverRating';
+import { formatTime } from '../utils/format';
 import { DriverAvatar } from './DriverAvatar';
 
 interface TripCardProps {
@@ -14,11 +15,7 @@ interface TripCardProps {
 
 export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
   const depDate = new Date(trip.departureAt);
-  const timeFormatted = depDate.toLocaleTimeString('es-MX', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
+  const timeFormatted = formatTime(depDate);
 
   const isToday = depDate.toDateString() === new Date().toDateString();
   const dateFormatted = isToday
@@ -28,7 +25,14 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
   const isFull = trip.seatsAvailable <= 0;
 
   return (
-    <View style={styles.card}>
+    <TouchableOpacity
+      style={[styles.card, isFull && styles.cardFull]}
+      onPress={onPress}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel={`Viaje de ${trip.driver.fullName}, ${dateFormatted} a las ${timeFormatted}, ${trip.origin.text} a ${trip.destination.text}, ${isFull ? 'lleno' : `${trip.seatsAvailable} ${trip.seatsAvailable === 1 ? 'lugar' : 'lugares'}`}`}
+      accessibilityHint="Abre el detalle del viaje"
+    >
       <View style={styles.topRow}>
         <View style={styles.timeTag}>
           <MaterialCommunityIcons name="clock-outline" size={15} color={THEME.colors.primary} />
@@ -104,6 +108,8 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
           </View>
         </View>
 
+        <MaterialCommunityIcons name="chevron-right" size={22} color={THEME.colors.textSecondary} />
+
         {trip.userReservationStatus && trip.userReservationStatus !== 'none' && (
           <View
             style={[
@@ -142,22 +148,14 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
         </View>
       )}
 
-      <TouchableOpacity
-        style={styles.detailsBtn}
-        onPress={onPress}
-        activeOpacity={0.85}
-        accessibilityRole="button"
-        accessibilityLabel={`Ver detalles del viaje de ${trip.driver.fullName}, ${dateFormatted} a las ${timeFormatted}`}
-      >
-        <MaterialCommunityIcons name="text-box-search-outline" size={18} color={THEME.colors.textInverse} />
-        <Text style={styles.detailsBtnText}>Ver detalles</Text>
-        <MaterialCommunityIcons name="chevron-right" size={18} color={THEME.colors.textInverse} />
-      </TouchableOpacity>
-    </View>
+    </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
+  cardFull: {
+    opacity: 0.6,
+  },
   card: {
     backgroundColor: THEME.colors.surface,
     borderRadius: THEME.borderRadius.lg,
@@ -255,7 +253,7 @@ const styles = StyleSheet.create({
   },
   placeLabel: {
     fontSize: 10,
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
     textTransform: 'uppercase',
     fontWeight: '600',
   },
@@ -357,21 +355,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: THEME.colors.accentDark,
     fontWeight: '600',
-  },
-  detailsBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 12,
-    minHeight: 44,
-    borderRadius: THEME.borderRadius.md,
-    backgroundColor: THEME.colors.primary,
-  },
-  detailsBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: THEME.colors.textInverse,
   },
 });
 

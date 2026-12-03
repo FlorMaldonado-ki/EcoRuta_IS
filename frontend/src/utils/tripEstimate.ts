@@ -7,7 +7,7 @@ import type { TripDTO } from '../types/api';
 type Estimate = Pick<TripDTO, 'distanceKm' | 'durationMin' | 'distanceSource'>;
 
 export const formatDistanceKm = (km: number) =>
-  `${km.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km`;
+  `${km.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 1 })} km`;
 
 export const formatDurationMin = (min: number | null | undefined) => {
   if (!min) return null;
@@ -24,4 +24,4 @@ export function formatTripEstimate(t: Estimate): string {
 }
 
 export const estimateSourceLabel = (t: Estimate) =>
-  t.distanceSource === 'osrm' ? 'Ruta por calles (OSRM)' : 'Estimación aproximada';
+  t.distanceSource === 'osrm' ? 'Calculada por calles' : 'Estimación aproximada';

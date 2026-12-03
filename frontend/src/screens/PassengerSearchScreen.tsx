@@ -57,6 +57,14 @@ const CAMPUS_MAP: Record<string, string> = {
   Metalurgia: 'metalurgia',
 };
 
+/** "2 con lugar · 1 lleno": los llenos no cuentan como disponibles. */
+function resultsSummary(list: TripDTO[]): string {
+  const full = list.filter((t) => t.seatsAvailable <= 0).length;
+  const open = list.length - full;
+  const openText = `${open} ${open === 1 ? 'viaje con lugar' : 'viajes con lugar'}`;
+  return full > 0 ? `${openText} · ${full} ${full === 1 ? 'lleno' : 'llenos'}` : openText;
+}
+
 export const PassengerSearchScreen: React.FC<PassengerSearchScreenProps> = ({
   onSelectTrip,
   onBackToHome,
@@ -120,7 +128,10 @@ export const PassengerSearchScreen: React.FC<PassengerSearchScreenProps> = ({
       setLoadError(null);
       try {
         const results = await searchTrips(buildFilters());
-        if (id === requestId.current) setTrips(results);
+        // Los viajes llenos van al final: primero lo que sí se puede reservar.
+        if (id === requestId.current) {
+          setTrips([...results].sort((a, b) => Number(a.seatsAvailable <= 0) - Number(b.seatsAvailable <= 0)));
+        }
       } catch (err) {
         if (id === requestId.current) {
           setTrips([]);
@@ -180,7 +191,7 @@ export const PassengerSearchScreen: React.FC<PassengerSearchScreenProps> = ({
             color={selectedDirection === 'to_campus' ? '#fff' : THEME.colors.primary}
           />
           <Text style={[styles.dirTabText, selectedDirection === 'to_campus' && styles.dirTabTextActive]}>
-            Hacia el Campus
+            Hacia el campus
           </Text>
         </TouchableOpacity>
 
@@ -194,7 +205,7 @@ export const PassengerSearchScreen: React.FC<PassengerSearchScreenProps> = ({
             color={selectedDirection === 'from_campus' ? '#fff' : THEME.colors.primary}
           />
           <Text style={[styles.dirTabText, selectedDirection === 'from_campus' && styles.dirTabTextActive]}>
-            Desde el Campus
+            Desde el campus
           </Text>
         </TouchableOpacity>
       </View>
@@ -299,21 +310,21 @@ export const PassengerSearchScreen: React.FC<PassengerSearchScreenProps> = ({
         <Text style={styles.resultsCount}>
           {isLoading
             ? 'Buscando...'
-            : `${trips.length} ${trips.length === 1 ? 'viaje disponible' : 'viajes disponibles'}`}
+            : resultsSummary(trips)}
         </Text>
-        <Text style={styles.orderLabel}>Horario y cercanía</Text>
+        <Text style={styles.orderLabel}>Por horario y cercanía</Text>
       </View>
     </View>
   );
 
   return (
     <View style={styles.container}>
-      <Header subtitle="Búsqueda de Viajes" />
+      <Header subtitle="Buscar viaje" compact />
 
       <View style={styles.topNavigation}>
         <TouchableOpacity style={styles.backButton} onPress={onBackToHome} activeOpacity={0.7}>
           <MaterialCommunityIcons name="arrow-left" size={20} color={THEME.colors.primary} />
-          <Text style={styles.backButtonText}>Inicio</Text>
+          <Text style={styles.backButtonText}>Volver</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -555,7 +566,7 @@ const styles = StyleSheet.create({
   },
   radiusBtnTextActive: {
     color: '#FFFFFF',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   seatsFilterRow: {
     flexDirection: 'row',
@@ -615,9 +626,8 @@ const styles = StyleSheet.create({
     color: THEME.colors.textPrimary,
   },
   orderLabel: {
-    fontSize: 11,
-    color: THEME.colors.textMuted,
-    fontStyle: 'italic',
+    fontSize: 12,
+    color: THEME.colors.textSecondary,
   },
   list: {
     flex: 1,
