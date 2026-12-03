@@ -120,7 +120,7 @@ export const EmergencyContactScreen: React.FC<Props> = ({ onBack }) => {
       title="Contacto de emergencia"
       subtitle="Una persona de confianza a quien avisar si algo pasa durante un viaje. Solo tú puedes verla."
       onBack={onBack}
-      backLabel="Volver al inicio"
+      backLabel="Volver"
     >
       {loading ? <LoadingState /> : null}
       {loadError ? <ErrorState message={loadError} onRetry={cargar} /> : null}

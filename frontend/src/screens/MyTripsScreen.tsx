@@ -32,7 +32,8 @@ import { confirmAction } from '../utils/notify';
 
 interface MyTripsScreenProps {
   currentUser: UserDTO;
-  onBack: () => void;
+  /** Sin onBack (pestaña Viajes de la barra inferior) no se muestra "Volver". */
+  onBack?: () => void;
   onSelectTripDetail: (trip: TripDTO) => void;
   onGoToRequests: () => void;
   onGoToPublishTrip: () => void;
@@ -196,10 +197,12 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
       <Header subtitle="Historial y Viajes en Curso" />
 
       <View style={styles.body}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.8}>
-          <MaterialCommunityIcons name="arrow-left" size={20} color={THEME.colors.primary} />
-          <Text style={styles.backBtnText}>Volver</Text>
-        </TouchableOpacity>
+        {onBack && (
+          <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.8}>
+            <MaterialCommunityIcons name="arrow-left" size={20} color={THEME.colors.primary} />
+            <Text style={styles.backBtnText}>Volver</Text>
+          </TouchableOpacity>
+        )}
 
         {feedback && (
           <View
