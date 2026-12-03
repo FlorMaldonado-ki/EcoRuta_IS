@@ -191,7 +191,7 @@ export const PassengerSearchScreen: React.FC<PassengerSearchScreenProps> = ({
             color={selectedDirection === 'to_campus' ? '#fff' : THEME.colors.primary}
           />
           <Text style={[styles.dirTabText, selectedDirection === 'to_campus' && styles.dirTabTextActive]}>
-            Hacia el campus
+            Al campus
           </Text>
         </TouchableOpacity>
 
@@ -205,7 +205,7 @@ export const PassengerSearchScreen: React.FC<PassengerSearchScreenProps> = ({
             color={selectedDirection === 'from_campus' ? '#fff' : THEME.colors.primary}
           />
           <Text style={[styles.dirTabText, selectedDirection === 'from_campus' && styles.dirTabTextActive]}>
-            Desde el campus
+            Del campus
           </Text>
         </TouchableOpacity>
       </View>
@@ -306,14 +306,13 @@ export const PassengerSearchScreen: React.FC<PassengerSearchScreenProps> = ({
         </View>
       )}
 
-      <View style={styles.resultsHeader}>
-        <Text style={styles.resultsCount}>
-          {isLoading
-            ? 'Buscando...'
-            : resultsSummary(trips)}
-        </Text>
-        <Text style={styles.orderLabel}>Por horario y cercanía</Text>
-      </View>
+      {/* Sin resultados el estado vacío ya lo explica: no se repite "0 viajes". */}
+      {(isLoading || trips.length > 0) && (
+        <View style={styles.resultsHeader}>
+          <Text style={styles.resultsCount}>{isLoading ? 'Buscando...' : resultsSummary(trips)}</Text>
+          <Text style={styles.orderLabel}>Por horario y cercanía</Text>
+        </View>
+      )}
     </View>
   );
 
