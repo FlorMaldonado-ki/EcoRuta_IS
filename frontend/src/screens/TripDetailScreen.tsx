@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -62,6 +63,8 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const insets = useSafeAreaInsets();
+  // En teléfonos angostos salida y llegada van una debajo de la otra.
+  const narrow = useWindowDimensions().width < 360;
   // Al finalizar, el detalle muestra el viaje ya finalizado con su CO₂.
   const { requestFinish, finishingId } = useFinishTrip(currentUser, (r) => onTripUpdated(r.trip));
   const { showAlert } = useNotifications();
@@ -290,10 +293,10 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
       <View style={styles.sectionCard}>
         <Text style={styles.sectionTitle}>Itinerario</Text>
 
-        <View style={styles.itineraryGrid}>
+        <View style={[styles.itineraryGrid, narrow && styles.itineraryGridStacked]}>
           <View style={styles.itineraryItem}>
             <MaterialCommunityIcons name="clock-start" size={20} color={THEME.colors.primary} />
-            <View>
+            <View style={styles.itineraryText}>
               <Text style={styles.itineraryLabel}>Hora de salida</Text>
               <Text style={styles.itineraryValue}>{timeFormatted}</Text>
               <Text style={styles.itinerarySubtext}>{dateFormatted}</Text>
@@ -303,7 +306,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
           {arrivalFormatted && (
             <View style={styles.itineraryItem}>
               <MaterialCommunityIcons name="clock-check-outline" size={20} color={THEME.colors.success} />
-              <View>
+              <View style={styles.itineraryText}>
                 <Text style={styles.itineraryLabel}>Llegada estimada</Text>
                 <Text style={styles.itineraryValue}>{arrivalFormatted}</Text>
                 <Text style={styles.itinerarySubtext}>
@@ -1062,11 +1065,19 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: THEME.colors.border,
   },
+  itineraryGridStacked: {
+    flexDirection: 'column',
+    gap: 12,
+  },
   itineraryItem: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
     flex: 1,
+  },
+  itineraryText: {
+    flex: 1,
+    minWidth: 0,
   },
   itineraryLabel: {
     fontSize: 11,

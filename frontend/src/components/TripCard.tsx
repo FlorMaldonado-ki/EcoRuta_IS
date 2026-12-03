@@ -5,7 +5,7 @@ import { THEME } from '../constants/theme';
 import type { TripDTO } from '../types/api';
 import { formatTripEstimate } from '../utils/tripEstimate';
 import { DriverRating } from './trust/DriverRating';
-import { formatTime } from '../utils/format';
+import { formatDay, formatTime } from '../utils/format';
 import { DriverAvatar } from './DriverAvatar';
 
 interface TripCardProps {
@@ -17,10 +17,7 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
   const depDate = new Date(trip.departureAt);
   const timeFormatted = formatTime(depDate);
 
-  const isToday = depDate.toDateString() === new Date().toDateString();
-  const dateFormatted = isToday
-    ? 'Hoy'
-    : depDate.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' });
+  const dateFormatted = formatDay(depDate);
 
   const isFull = trip.seatsAvailable <= 0;
 

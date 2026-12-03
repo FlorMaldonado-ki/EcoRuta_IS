@@ -7,10 +7,11 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Modal,
+  useWindowDimensions,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Header } from '../components/Header';
-import { formatTime } from '../utils/format';
+import { formatDay, formatTime } from '../utils/format';
 import { THEME } from '../constants/theme';
 import {
   getMyTrips,
@@ -56,6 +57,8 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
   onOpenLive,
 }) => {
   const [roleMode, setRoleMode] = useState<RoleMode>('passenger');
+  // Teléfonos angostos (iPhone SE, Android de 320–359 pt): textos y columnas más compactos.
+  const narrow = useWindowDimensions().width < 360;
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
 
   const [driverTrips, setDriverTrips] = useState<MyTrips['asDriver']>([]);
@@ -189,7 +192,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
   const formatDateTime = (isoDate: string) => {
     const d = new Date(isoDate);
     const time = formatTime(d);
-    const date = d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+    const date = formatDay(d);
     return { time, date };
   };
 
@@ -309,7 +312,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                 statusFilter === 'active' && styles.statusChipTextActive,
               ]}
             >
-              Próximos y activos
+              Próximos
             </Text>
           </TouchableOpacity>
 
@@ -384,8 +387,8 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                     <View style={styles.tripCardHeader}>
                       <DriverAvatar fullName={trip.driver.fullName} photoUrl={trip.driver.photoUrl} size={42} />
                       <View style={styles.driverCol}>
-                        <Text style={styles.driverName} numberOfLines={1}>{trip.driver.fullName}</Text>
-                        <Text style={styles.driverCar} numberOfLines={1}>
+                        <Text style={styles.driverName} numberOfLines={2}>{trip.driver.fullName}</Text>
+                        <Text style={styles.driverCar} numberOfLines={2}>
                           {trip.vehicle.brand} {trip.vehicle.model} · {trip.vehicle.color}
                         </Text>
                       </View>
@@ -536,7 +539,9 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                 activeOpacity={0.8}
               >
                 <MaterialCommunityIcons name="account-clock" size={20} color={THEME.colors.primary} />
-                <Text style={styles.shortcutBtnText}>Solicitudes recibidas</Text>
+                <Text style={styles.shortcutBtnText} numberOfLines={1}>
+                  {narrow ? 'Solicitudes' : 'Solicitudes recibidas'}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -545,7 +550,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                 activeOpacity={0.8}
               >
                 <MaterialCommunityIcons name="plus-circle-outline" size={20} color={THEME.colors.textInverse} />
-                <Text style={[styles.shortcutBtnText, { color: THEME.colors.textInverse }]}>
+                <Text style={[styles.shortcutBtnText, { color: THEME.colors.textInverse }]} numberOfLines={1}>
                   Publicar viaje
                 </Text>
               </TouchableOpacity>
@@ -1174,6 +1179,8 @@ const styles = StyleSheet.create({
   },
   tripCardActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: 8,
     borderTopWidth: 1,
     borderTopColor: THEME.colors.border,
@@ -1183,6 +1190,7 @@ const styles = StyleSheet.create({
   // (pide confirmación), para que no pese lo mismo que la principal.
   detailBtn: {
     flex: 1,
+    minWidth: 150,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

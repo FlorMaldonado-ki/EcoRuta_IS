@@ -612,8 +612,12 @@ const styles = StyleSheet.create({
     color: THEME.colors.error,
     fontWeight: '600',
   },
+  // Si no cabe en una línea, el orden pasa abajo en lugar de partir ambos textos.
   resultsHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 12,
+    rowGap: 2,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
