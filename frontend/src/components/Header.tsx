@@ -7,12 +7,18 @@ interface HeaderProps {
   subtitle?: string;
   onOpenMenu?: () => void;
   rightElement?: React.ReactNode;
+  /** Muestra la insignia del campus a la derecha (por defecto sí). */
+  showCampusBadge?: boolean;
+  /** Contenido extra dentro del bloque guinda, arriba de la línea dorada (p. ej. el saludo del inicio). */
+  children?: React.ReactNode;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   subtitle = 'TecNM Campus Morelia',
   onOpenMenu,
   rightElement,
+  showCampusBadge = true,
+  children,
 }) => {
   return (
     <View style={styles.container}>
@@ -43,12 +49,16 @@ export const Header: React.FC<HeaderProps> = ({
 
         <View style={styles.rightSection}>
           {rightElement}
-          <View style={styles.badge}>
-            <MaterialCommunityIcons name="school" size={14} color={THEME.colors.accent} style={styles.badgeIcon} />
-            <Text style={styles.badgeText}>{subtitle}</Text>
-          </View>
+          {showCampusBadge && (
+            <View style={styles.badge}>
+              <MaterialCommunityIcons name="school" size={14} color={THEME.colors.accent} style={styles.badgeIcon} />
+              <Text style={styles.badgeText}>{subtitle}</Text>
+            </View>
+          )}
         </View>
       </View>
+
+      {children}
 
       <View style={styles.decorativeStripe}>
         <View style={styles.goldLine} />

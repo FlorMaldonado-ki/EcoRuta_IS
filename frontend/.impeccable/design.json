@@ -1,0 +1,548 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T00:17:00.470115+00:00",
+  "title": "Design System: EcoRuta Escolar",
+  "extensions": {
+    "colorMeta": {
+      "guinda": {
+        "role": "primary",
+        "displayName": "Guinda Institucional",
+        "canonical": "#6B1736",
+        "oklch": "oklch(35.8% 0.119 3)",
+        "tonalRamp": [
+          "#1E0009",
+          "#3E0D1E",
+          "#642338",
+          "#913D57",
+          "#B3657A",
+          "#D18F9F",
+          "#EFBAC6",
+          "#FFE3EB"
+        ]
+      },
+      "guinda-deep": {
+        "role": "primary",
+        "displayName": "Guinda Profundo",
+        "canonical": "#4F0F27",
+        "oklch": "oklch(29.1% 0.096 3)",
+        "tonalRamp": [
+          "#1B0209",
+          "#39131F",
+          "#5D2A39",
+          "#884559",
+          "#AA6B7C",
+          "#C994A1",
+          "#E8BDC7",
+          "#FFE5EC"
+        ]
+      },
+      "guinda-light": {
+        "role": "primary",
+        "displayName": "Guinda Claro",
+        "canonical": "#8C2349",
+        "oklch": "oklch(43.6% 0.143 3)",
+        "tonalRamp": [
+          "#200008",
+          "#42041D",
+          "#6A1A37",
+          "#993355",
+          "#BB5E78",
+          "#D98A9E",
+          "#F5B7C5",
+          "#FFE1EB"
+        ]
+      },
+      "guinda-blush": {
+        "role": "primary",
+        "displayName": "Guinda Rubor",
+        "canonical": "#FBF0F4",
+        "oklch": "oklch(96.5% 0.013 353)",
+        "tonalRamp": [
+          "#0D0A0B",
+          "#252022",
+          "#423B3D",
+          "#645B5E",
+          "#867E81",
+          "#A9A2A5",
+          "#CEC9CB",
+          "#F1EDEF"
+        ]
+      },
+      "dorado": {
+        "role": "secondary",
+        "displayName": "Dorado Institucional",
+        "canonical": "#C59B27",
+        "oklch": "oklch(71.0% 0.134 87)",
+        "tonalRamp": [
+          "#170700",
+          "#331C00",
+          "#553700",
+          "#7D5600",
+          "#9E7B19",
+          "#BDA15E",
+          "#DEC896",
+          "#FDEDC9"
+        ]
+      },
+      "dorado-pale": {
+        "role": "secondary",
+        "displayName": "Dorado Pálido",
+        "canonical": "#F3E5AB",
+        "oklch": "oklch(91.9% 0.076 96)",
+        "tonalRamp": [
+          "#100B00",
+          "#292101",
+          "#473D12",
+          "#6A5D28",
+          "#8C8052",
+          "#AEA580",
+          "#D2CBAE",
+          "#F4EFDA"
+        ]
+      },
+      "dorado-deep": {
+        "role": "secondary",
+        "displayName": "Dorado Profundo",
+        "canonical": "#997314",
+        "oklch": "oklch(57.8% 0.113 84)",
+        "tonalRamp": [
+          "#160700",
+          "#321D00",
+          "#533700",
+          "#7A5700",
+          "#9B7B35",
+          "#BCA16B",
+          "#DDC89F",
+          "#FCEDD0"
+        ]
+      },
+      "campus-mist": {
+        "role": "neutral",
+        "displayName": "Bruma del Campus",
+        "canonical": "#F4F6F9",
+        "oklch": "oklch(97.2% 0.005 258)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#212223",
+          "#3C3D3F",
+          "#5C5E60",
+          "#7F8082",
+          "#A3A5A6",
+          "#C9CACC",
+          "#EEEEEF"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Blanco",
+        "canonical": "#FFFFFF",
+        "oklch": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#222222",
+          "#3D3D3D",
+          "#5D5D5D",
+          "#808080",
+          "#A4A4A4",
+          "#CACACA",
+          "#EEEEEE"
+        ]
+      },
+      "surface-alt": {
+        "role": "neutral",
+        "displayName": "Pizarra Clara",
+        "canonical": "#F8FAFC",
+        "oklch": "oklch(98.4% 0.003 248)",
+        "tonalRamp": [
+          "#0B0B0C",
+          "#212223",
+          "#3C3D3E",
+          "#5C5E5F",
+          "#7F8082",
+          "#A3A5A6",
+          "#C9CACB",
+          "#EEEEEF"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#1E293B",
+        "oklch": "oklch(27.9% 0.037 260)",
+        "tonalRamp": [
+          "#070B13",
+          "#1B222D",
+          "#343E4D",
+          "#525E72",
+          "#758194",
+          "#9BA5B5",
+          "#C3CBD7",
+          "#E9EFF8"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Tinta Suave",
+        "canonical": "#64748B",
+        "oklch": "oklch(55.4% 0.041 257)",
+        "tonalRamp": [
+          "#060B14",
+          "#1A222E",
+          "#323E4E",
+          "#505F74",
+          "#738195",
+          "#9AA6B7",
+          "#C2CBD9",
+          "#E8EFF9"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Tinta Tenue",
+        "canonical": "#94A3B8",
+        "oklch": "oklch(71.1% 0.035 257)",
+        "tonalRamp": [
+          "#070B13",
+          "#1B222D",
+          "#343E4C",
+          "#515F71",
+          "#758193",
+          "#9BA6B4",
+          "#C3CBD7",
+          "#E9EFF7"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Línea",
+        "canonical": "#E2E8F0",
+        "oklch": "oklch(92.9% 0.013 256)",
+        "tonalRamp": [
+          "#090B0E",
+          "#1F2226",
+          "#3A3D42",
+          "#595E65",
+          "#7C8187",
+          "#A1A5AA",
+          "#C8CBCF",
+          "#ECEFF2"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Línea Marcada",
+        "canonical": "#CBD5E1",
+        "oklch": "oklch(86.9% 0.020 253)",
+        "tonalRamp": [
+          "#080B0F",
+          "#1D2228",
+          "#373E46",
+          "#565E69",
+          "#79818A",
+          "#9FA5AD",
+          "#C6CBD1",
+          "#EBEFF3"
+        ]
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "Éxito",
+        "canonical": "#15803D",
+        "oklch": "oklch(52.7% 0.137 150)",
+        "tonalRamp": [
+          "#001200",
+          "#002C06",
+          "#004C1A",
+          "#007131",
+          "#459459",
+          "#78B685",
+          "#AAD8B2",
+          "#D7F9DD"
+        ]
+      },
+      "success-bg": {
+        "role": "semantic",
+        "displayName": "Éxito Fondo",
+        "canonical": "#F0FDF4",
+        "oklch": "oklch(98.2% 0.018 156)",
+        "tonalRamp": [
+          "#080C09",
+          "#1D231F",
+          "#373F3A",
+          "#566159",
+          "#79837C",
+          "#9FA7A1",
+          "#C6CCC8",
+          "#EBF0EC"
+        ]
+      },
+      "success-line": {
+        "role": "semantic",
+        "displayName": "Éxito Borde",
+        "canonical": "#86EFAC",
+        "oklch": "oklch(87.1% 0.136 154)",
+        "tonalRamp": [
+          "#001200",
+          "#002D0B",
+          "#004D20",
+          "#007239",
+          "#3C9460",
+          "#73B68A",
+          "#A6D9B6",
+          "#D5F9E0"
+        ]
+      },
+      "error": {
+        "role": "semantic",
+        "displayName": "Error",
+        "canonical": "#DC2626",
+        "oklch": "oklch(57.7% 0.215 27)",
+        "tonalRamp": [
+          "#2B0000",
+          "#520000",
+          "#800000",
+          "#B70000",
+          "#D9453D",
+          "#F47C70",
+          "#FFAEA2",
+          "#FFDBD2"
+        ]
+      },
+      "error-bg": {
+        "role": "semantic",
+        "displayName": "Error Fondo",
+        "canonical": "#FEF2F2",
+        "oklch": "oklch(97.1% 0.013 17)",
+        "tonalRamp": [
+          "#0E0A0A",
+          "#262020",
+          "#423B3B",
+          "#655B5B",
+          "#877E7E",
+          "#AAA2A2",
+          "#CFC9C9",
+          "#F2EDED"
+        ]
+      },
+      "error-line": {
+        "role": "semantic",
+        "displayName": "Error Borde",
+        "canonical": "#FCA5A5",
+        "oklch": "oklch(80.8% 0.103 20)",
+        "tonalRamp": [
+          "#1C0203",
+          "#3C1114",
+          "#62282B",
+          "#8E4446",
+          "#AF6A6A",
+          "#CE9392",
+          "#ECBDBC",
+          "#FFE5E4"
+        ]
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Aviso",
+        "canonical": "#D97706",
+        "oklch": "oklch(66.6% 0.157 58)",
+        "tonalRamp": [
+          "#210000",
+          "#420C00",
+          "#6A2400",
+          "#993F00",
+          "#BA6816",
+          "#D8935D",
+          "#F4BE95",
+          "#FFE6C9"
+        ]
+      },
+      "warning-bg": {
+        "role": "semantic",
+        "displayName": "Aviso Fondo",
+        "canonical": "#FFFBEB",
+        "oklch": "oklch(98.7% 0.021 95)",
+        "tonalRamp": [
+          "#0D0B06",
+          "#24221A",
+          "#403D33",
+          "#615E51",
+          "#838074",
+          "#A7A59A",
+          "#CDCBC3",
+          "#F0EEE9"
+        ]
+      },
+      "warning-line": {
+        "role": "semantic",
+        "displayName": "Aviso Borde",
+        "canonical": "#FDE68A",
+        "oklch": "oklch(92.4% 0.115 96)",
+        "tonalRamp": [
+          "#130A00",
+          "#2D2000",
+          "#4C3C00",
+          "#715C00",
+          "#928032",
+          "#B3A56A",
+          "#D6CB9E",
+          "#F7EFCF"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Cifra de CO₂ en la tarjeta de impacto."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Logotipo EcoRuta en el encabezado."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Nombre del usuario y títulos de tarjeta."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto de campos y párrafos."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Datos de tarjetas: origen, destino."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Chips, horas, botones pequeños."
+      },
+      "overline": {
+        "displayName": "Overline",
+        "purpose": "Títulos de sección en mayúsculas."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 2px 8px rgba(0,0,0,0.06)",
+        "purpose": "Tarjetas en reposo (RN: shadowOpacity 0.06, radius 8, elevation 2)."
+      },
+      {
+        "name": "lift",
+        "value": "0 4px 12px rgba(107,23,54,0.15)",
+        "purpose": "Encabezado, botón principal, tarjetas guinda y avisos (RN: elevation 4)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press-opacity",
+        "value": "activeOpacity 0.8",
+        "purpose": "Respuesta al tocar actual (TouchableOpacity)."
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Acción principal de cada pantalla.",
+      "html": "<button class=\"ds-btn-primary\">Iniciar sesión</button>",
+      "css": ".ds-btn-primary{background:#6B1736;color:#fff;height:52px;padding:0 24px;border:0;border-radius:10px;font:700 15px system-ui,sans-serif;box-shadow:0 4px 12px rgba(107,23,54,.15);transition:transform 160ms cubic-bezier(.23,1,.32,1),background 150ms ease}.ds-btn-primary:active{background:#4F0F27;transform:scale(.97)}.ds-btn-primary:focus-visible{outline:2px solid #C59B27;outline-offset:2px}"
+    },
+    {
+      "name": "Danger Outline Button",
+      "kind": "button",
+      "refersTo": "button-danger-outline",
+      "description": "Cerrar sesión y acciones destructivas.",
+      "html": "<button class=\"ds-btn-danger\">Cerrar sesión</button>",
+      "css": ".ds-btn-danger{background:#fff;color:#DC2626;height:48px;padding:0 20px;border:1.5px solid #FCA5A5;border-radius:10px;font:700 14px system-ui,sans-serif}.ds-btn-danger:active{background:#FEF2F2}.ds-btn-danger:focus-visible{outline:2px solid #DC2626;outline-offset:2px}"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de texto con etiqueta arriba.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Correo institucional</span><input class=\"ds-input\" placeholder=\"tu.nombre@morelia.tecnm.mx\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:system-ui,sans-serif}.ds-field-label{font:600 14px system-ui;color:#1E293B}.ds-input{height:50px;padding:0 12px;border:1.5px solid #E2E8F0;border-radius:10px;background:#fff;font:400 15px system-ui;color:#1E293B}.ds-input::placeholder{color:#94A3B8}.ds-input:focus{outline:none;border-color:#6B1736}"
+    },
+    {
+      "name": "Seats Chip",
+      "kind": "chip",
+      "refersTo": "chip-seats-available",
+      "description": "Lugares disponibles en un viaje.",
+      "html": "<span class=\"ds-chip-seats\">3 lugares</span>",
+      "css": ".ds-chip-seats{display:inline-block;padding:3px 8px;border-radius:999px;background:#F0FDF4;border:1px solid #86EFAC;color:#15803D;font:700 11px system-ui,sans-serif}"
+    },
+    {
+      "name": "Trip Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Tarjeta de viaje: hora, lugares y ruta.",
+      "html": "<div class=\"ds-trip\"><div class=\"ds-trip-top\"><span class=\"ds-trip-time\">7:20 a. m.</span><span class=\"ds-chip-seats\">3 lugares</span></div><div class=\"ds-trip-route\"><div><small>Origen</small><b>Col. Félix Ireta</b></div><div><small>Destino</small><b class=\"ds-dest\">Campus 1</b></div></div></div>",
+      "css": ".ds-trip{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:14px;font-family:system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.06)}.ds-trip-top{display:flex;justify-content:space-between;margin-bottom:10px}.ds-trip-time{background:#FBF0F4;color:#6B1736;font:700 12px system-ui;padding:4px 8px;border-radius:6px}.ds-chip-seats{padding:3px 8px;border-radius:999px;background:#F0FDF4;border:1px solid #86EFAC;color:#15803D;font:700 11px system-ui}.ds-trip-route{display:flex;flex-direction:column;gap:8px;border-left:2px solid #E2E8F0;padding-left:12px}.ds-trip-route small{display:block;font:600 10px system-ui;color:#94A3B8}.ds-trip-route b{font:600 13px system-ui;color:#1E293B}.ds-trip-route .ds-dest{color:#4F0F27;font-weight:700}"
+    },
+    {
+      "name": "App Header",
+      "kind": "nav",
+      "refersTo": "header",
+      "description": "Encabezado guinda, firma de la app.",
+      "html": "<header class=\"ds-header\"><span class=\"ds-logo\">Eco<em>Ruta</em></span><small>Escolar · Carpooling</small><i class=\"ds-gold\"></i></header>",
+      "css": ".ds-header{background:#6B1736;color:#fff;padding:12px 20px 16px;border-radius:0 0 24px 24px;font-family:system-ui,sans-serif;box-shadow:0 4px 12px rgba(107,23,54,.15);display:flex;flex-direction:column;gap:2px}.ds-logo{font:900 22px system-ui;letter-spacing:-.5px}.ds-logo em{font-style:normal;color:#C59B27}.ds-header small{font:500 11px system-ui;color:rgba(255,255,255,.8);letter-spacing:.5px}.ds-gold{display:block;height:2px;width:48px;background:#C59B27;margin-top:10px;border-radius:2px}"
+    },
+    {
+      "name": "Impact Card",
+      "kind": "custom",
+      "refersTo": "card-impact",
+      "description": "CO₂ ahorrado por la comunidad.",
+      "html": "<div class=\"ds-impact\"><span>Impacto de la comunidad</span><strong>1,284 kg</strong><small>de CO₂ evitados</small></div>",
+      "css": ".ds-impact{background:#6B1736;border-radius:14px;padding:20px;text-align:center;font-family:system-ui,sans-serif;box-shadow:0 4px 12px rgba(107,23,54,.15)}.ds-impact span{display:block;font:700 14px system-ui;color:#C59B27}.ds-impact strong{display:block;font:900 34px system-ui;color:#fff;margin:6px 0}.ds-impact small{font:400 12px system-ui;color:rgba(255,255,255,.85)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "El Aventón del Tec",
+    "overview": "EcoRuta se siente como pedirle un aventón a alguien conocido del campus: cercano, confiable y sin trámite. La identidad institucional del TecNM (guinda y dorado) está presente, pero en clave de comunidad, no de oficina. El guinda marca lo que importa (el encabezado, la acción principal, el impacto) y el resto de la pantalla es claro y tranquilo, sobre un fondo gris azulado muy suave.",
+    "keyCharacteristics": [
+      "Encabezado guinda con esquinas inferiores curvas y una línea dorada: la firma de la app.",
+      "Guinda para acción e identidad; dorado como acento escaso sobre guinda.",
+      "Superficies blancas sobre fondo campus-mist, en tarjetas de esquinas suaves.",
+      "Estados claros con color semántico (verde lugares libres, rojo lleno o error, ámbar aviso).",
+      "Iconografía de Material Community Icons.",
+      "Fuente del sistema en las tres plataformas."
+    ],
+    "rules": [
+      {
+        "name": "The Gold Is a Guest Rule",
+        "section": "colors",
+        "body": "El dorado vive sobre guinda. Sobre blanco solo pasa el contraste como dorado-deep y en texto grande (4.4:1); el dorado base sobre blanco (2.6:1) no se usa para texto."
+      },
+      {
+        "name": "The Muted Is Not Body Rule",
+        "section": "colors",
+        "body": "ink-faint (#94A3B8) tiene 2.6:1 sobre blanco: solo para placeholders e íconos decorativos, nunca para información que el usuario necesite leer. Para texto secundario, ink-soft (4.8:1)."
+      },
+      {
+        "name": "The Weight Diet Rule",
+        "section": "typography",
+        "body": "Decisión del refinamiento: el peso sirve para jerarquía, no para decoración. Body en 400, datos en 500–600, títulos en 700, y 800–900 solo para display y el logotipo."
+      },
+      {
+        "name": "The Border or Shadow Rule",
+        "section": "elevation",
+        "body": "Decisión del refinamiento: una tarjeta en reposo lleva borde o sombra, no ambos. La sombra Lift queda para lo guinda y para lo que exige atención."
+      }
+    ],
+    "dos": [
+      "Do conservar el encabezado guinda con esquinas inferiores de 24px y la línea dorada.",
+      "Do usar THEME para colores, espaciado y radios; hay más de 30 #FFFFFF sueltos y otros hex fijos por migrar.",
+      "Do usar el dorado como acento sobre guinda, y dorado-deep cuando vaya sobre fondo claro.",
+      "Do mantener los objetivos táctiles en 44pt (iOS) / 48dp (Android) como mínimo; el botón de menú de 38px se queda corto.",
+      "Do aplicar The Weight Diet Rule y The Border or Shadow Rule en el refinamiento."
+    ],
+    "donts": [
+      "Don't usar ink-faint (#94A3B8) para texto que haya que leer.",
+      "Don't usar el dorado base (#C59B27) como texto sobre blanco.",
+      "Don't usar tamaños de texto menores a 11px.",
+      "Don't reemplazar guinda y dorado por otra paleta; se afinan, no se cambian."
+    ]
+  }
+}

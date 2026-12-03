@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Header } from '../components/Header';
@@ -32,9 +31,18 @@ import { RatingReminderBanner } from '../components/trust/RatingReminderBanner';
 import { THEME } from '../constants/theme';
 import { getDriverRoute } from '../services/tripStorage';
 import { useImpact } from '../hooks/useImpact';
-import { formatKg, formatKm } from '../utils/format';
 import { useNotifications, type NotifSection } from '../hooks/useNotifications';
-import { SectionBadge } from '../components/SectionBadge';
+import { useHomeAgenda, type AgendaRole, type AgendaTrip } from '../hooks/useHomeAgenda';
+import {
+  ActionTile,
+  HeaderGreeting,
+  ImpactStrip,
+  LaterList,
+  NextTripCard,
+  PendingRow,
+  RoleSwitch,
+  StatsPanel,
+} from '../components/home/AgendaParts';
 import type { UserDTO, TripDTO, DriverRoute } from '../types/api';
 
 interface AuthenticatedHomeScreenProps {
@@ -81,10 +89,9 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
   user,
   onLogout,
 }) => {
-  const isAlumno = user.userType === 'alumno';
   // Rol de seguridad que entrega la API; ser conductor o pasajero no es un rol.
   const isAdmin = user.role === 'admin';
-  const { community, communityStatus, communityError, mine, refresh: refreshImpact } = useImpact();
+  const { community, communityStatus, mine, version: impactVersion, refresh: refreshImpact } = useImpact();
   const [activeScreen, setActiveScreen] = useState<ActiveScreen>('home');
   // Viaje que se está editando y a dónde regresar al terminar
   const [editingTrip, setEditingTrip] = useState<TripDTO | null>(null);
@@ -104,11 +111,19 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
 
   // Al volver al inicio se refresca el total (la primera carga la hace ImpactProvider).
   const firstHome = useRef(true);
+  const [homeVisit, setHomeVisit] = useState(0);
   useEffect(() => {
     if (activeScreen !== 'home') return;
     if (firstHome.current) { firstHome.current = false; return; }
     refreshImpact();
+    setHomeVisit((v) => v + 1);
   }, [activeScreen, refreshImpact]);
+
+  // Agenda del inicio: se recarga al volver al inicio o cuando cambia el impacto (se finalizó un viaje).
+  const agenda = useHomeAgenda(user, `${homeVisit}:${impactVersion}`);
+  // Sin elección del usuario: pasajero, salvo que solo tenga viajes como conductor.
+  const [roleChoice, setRoleChoice] = useState<AgendaRole | null>(null);
+  const role: AgendaRole = roleChoice ?? (!agenda.nextPassenger && agenda.nextDriver ? 'driver' : 'passenger');
 
   const startEditing = (trip: TripDTO, returnTo: ActiveScreen) => {
     setEditingTrip(trip);
@@ -360,7 +375,40 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
     );
   }
 
-  // ── Dashboard principal ───────────────────────────────────────────────────
+  // ── Inicio (agenda) ───────────────────────────────────────────────────────
+  const openAgendaTrip = (item: AgendaTrip) => {
+    setSelectedTrip(item.trip);
+    setDetailReturnTo('home');
+    setActiveScreen('trip_detail');
+  };
+  const nextTrip = role === 'driver' ? agenda.nextDriver : agenda.nextPassenger;
+
+  const pending: { key: NotifSection; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; text: string; critical: boolean }[] = [];
+  if (badges.myTrips.count > 0) {
+    pending.push({
+      key: 'myTrips',
+      icon: badges.myTrips.critical ? 'alert-circle-outline' : 'bell-ring-outline',
+      text: `${plural(badges.myTrips.count, 'novedad', 'novedades')} en tus viajes`,
+      critical: badges.myTrips.critical,
+    });
+  }
+  if (badges.requests.count > 0) {
+    pending.push({
+      key: 'requests',
+      icon: 'account-multiple-plus-outline',
+      text: plural(badges.requests.count, 'solicitud nueva', 'solicitudes nuevas'),
+      critical: false,
+    });
+  }
+  if (badges.documents.count > 0) {
+    pending.push({
+      key: 'documents',
+      icon: 'file-document-outline',
+      text: badges.documents.critical ? 'Revisa tus documentos' : 'Hay novedades en tus documentos',
+      critical: badges.documents.critical,
+    });
+  }
+
   return (
     <>
       <NavigationDrawer
@@ -374,248 +422,81 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
 
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <Header
-          subtitle="TecNM Campus Morelia"
           onOpenMenu={() => setDrawerOpen(true)}
+          showCampusBadge={false}
           rightElement={
-            <NotificationBell
-              unreadCount={unreadCount}
-              onPress={openCenter}
-            />
+            <View style={styles.headerActions}>
+              <NotificationBell unreadCount={unreadCount} onPress={openCenter} />
+              {isAdmin && (
+                <TouchableOpacity
+                  style={styles.adminBtn}
+                  onPress={() => navigate('admin')}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Abrir el panel de administración"
+                >
+                  <MaterialCommunityIcons name="shield-account-outline" size={24} color={THEME.colors.accent} />
+                </TouchableOpacity>
+              )}
+            </View>
           }
-        />
+        >
+          <HeaderGreeting user={user} />
+          <StatsPanel rating={agenda.rating} mine={mine} onPress={() => navigate('my_ratings')} />
+        </Header>
 
         <View style={styles.body}>
-          <View style={styles.welcomeCard}>
-            <View style={styles.avatarCircle}>
-              <MaterialCommunityIcons
-                name={isAlumno ? 'school' : 'account-tie'}
-                size={36}
-                color={THEME.colors.primary}
-              />
-            </View>
-            <View style={styles.userInfo}>
-              <Text style={styles.welcomeLabel}>Sesión activa</Text>
-              <Text style={styles.userName}>{user.fullName}</Text>
-              <Text style={styles.userEmail}>{user.email}</Text>
-              <Text style={styles.userEmail}>{user.career ?? user.department}</Text>
-              <View style={styles.roleBadge}>
-                <Text style={styles.roleBadgeText}>
-                  {isAlumno ? '🎓 Alumno Verificado' : '👨‍🏫 Docente Verificado'}
-                </Text>
-              </View>
-            </View>
-          </View>
-
           <ActiveTripBanner currentUser={user} onOpen={(t) => openLive(t, 'home')} />
 
           <RatingReminderBanner />
 
-          {isAdmin ? (
-            <TouchableOpacity
-              style={styles.adminCard}
-              onPress={() => navigate('admin')}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="Abrir el panel de administración"
-            >
-              <MaterialCommunityIcons name="shield-account" size={26} color={THEME.colors.accent} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.adminCardTitle}>Panel de administración</Text>
-                <Text style={styles.adminCardSub}>Documentos, reportes y usuarios</Text>
-              </View>
-              <MaterialCommunityIcons name="chevron-right" size={22} color={THEME.colors.accent} />
-            </TouchableOpacity>
-          ) : null}
+          {pending.map((p) => (
+            <PendingRow
+              key={p.key}
+              icon={p.icon}
+              text={p.text}
+              critical={p.critical}
+              onPress={() => navigate(SECTION_SCREEN[p.key])}
+            />
+          ))}
 
-          <View style={styles.impactCard}>
-            <View style={styles.impactHeader}>
-              <MaterialCommunityIcons name="leaf" size={22} color={THEME.colors.accent} />
-              <Text style={styles.impactTitle}>Impacto Ecológico Comunitario</Text>
-            </View>
-            {communityStatus === 'loading' && !community ? (
-              <ActivityIndicator style={styles.impactLoader} color={THEME.colors.accent} accessibilityLabel="Cargando impacto" />
-            ) : communityStatus === 'error' && !community ? (
-              <View style={styles.impactErrorBox}>
-                <Text style={styles.impactSubtitle}>
-                  {communityError ?? 'No pudimos cargar el impacto de la comunidad.'}
-                </Text>
-                <TouchableOpacity
-                  style={styles.impactRetryBtn}
-                  onPress={refreshImpact}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                >
-                  <MaterialCommunityIcons name="refresh" size={16} color={THEME.colors.primaryDark} />
-                  <Text style={styles.impactRetryText}>Reintentar</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <>
-                <Text style={styles.impactNumber}>{formatKg(community?.co2SavedKg ?? 0)}</Text>
-                <Text style={styles.impactSubtitle}>de CO₂ ahorrado por la comunidad del TecNM</Text>
-                <View style={styles.impactStatsRow}>
-                  <View style={styles.impactStat}>
-                    <MaterialCommunityIcons name="car-multiple" size={16} color={THEME.colors.accent} />
-                    <Text style={styles.impactStatText}>
-                      {plural(community?.sharedTrips ?? 0, 'viaje compartido', 'viajes compartidos')}
-                    </Text>
-                  </View>
-                  <View style={styles.impactStat}>
-                    <MaterialCommunityIcons name="road-variant" size={16} color={THEME.colors.accent} />
-                    <Text style={styles.impactStatText}>{formatKm(community?.kmAvoided ?? 0)} evitados</Text>
-                  </View>
-                </View>
-              </>
-            )}
-            {mine ? (
-              <TouchableOpacity
-                style={styles.impactMineBtn}
-                onPress={() => navigate('my_impact')}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-              >
-                <Text style={styles.impactMineText}>
-                  Tú: {formatKg(mine.co2TodayKg)} hoy · {formatKg(mine.co2TotalKg)} en total
-                </Text>
-                <MaterialCommunityIcons name="chevron-right" size={18} color={THEME.colors.accent} />
-              </TouchableOpacity>
-            ) : null}
-          </View>
+          <RoleSwitch role={role} onChange={setRoleChoice} />
 
-          {/* ── Módulo Pasajero ── */}
-          <Text style={styles.sectionTitle}>Módulo Pasajero</Text>
+          <NextTripCard
+            role={role}
+            item={nextTrip}
+            status={agenda.status}
+            error={agenda.error}
+            onOpen={openAgendaTrip}
+            onEmptyAction={() => navigate(role === 'driver' ? 'publish_trip' : 'passenger_search')}
+            onRetry={agenda.reload}
+          />
 
-          <View style={styles.quickGrid}>
-            <TouchableOpacity
-              style={[styles.quickCard, badges.search.count > 0 && styles.quickCardNotify]}
+          <View style={styles.actions}>
+            <ActionTile
+              icon="magnify"
+              title="Buscar viaje"
+              sub={badges.search.count > 0 ? plural(badges.search.count, 'viaje nuevo', 'viajes nuevos') : 'Lugares hacia el campus'}
+              badge={badges.search.count}
               onPress={() => navigate('passenger_search')}
-              activeOpacity={0.8}
-            >
-              <SectionBadge count={badges.search.count} />
-              <MaterialCommunityIcons name="magnify" size={28} color={THEME.colors.primary} />
-              <Text style={styles.quickCardTitle}>Buscar Viajes</Text>
-              {badges.search.count > 0 ? (
-                <Text style={[styles.quickCardSub, styles.quickCardSubNotify]}>
-                  {plural(badges.search.count, 'viaje nuevo', 'viajes nuevos')}
-                </Text>
-              ) : (
-                <Text style={styles.quickCardSub}>Consulta viajes disponibles</Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.quickCard,
-                badges.myTrips.count > 0 && (badges.myTrips.critical ? styles.quickCardCritical : styles.quickCardNotify),
-              ]}
-              onPress={() => navigate('my_trips')}
-              activeOpacity={0.8}
-            >
-              <SectionBadge count={badges.myTrips.count} critical={badges.myTrips.critical} />
-              <MaterialCommunityIcons
-                name="calendar-check"
-                size={28}
-                color={badges.myTrips.critical ? THEME.colors.error : THEME.colors.primary}
-              />
-              <Text style={styles.quickCardTitle}>Mis Viajes</Text>
-              {badges.myTrips.count > 0 ? (
-                <Text
-                  style={[
-                    styles.quickCardSub,
-                    badges.myTrips.critical ? styles.quickCardSubCritical : styles.quickCardSubNotify,
-                  ]}
-                >
-                  {badges.myTrips.critical
-                    ? plural(badges.myTrips.count, 'aviso importante', 'avisos importantes')
-                    : plural(badges.myTrips.count, 'actualización', 'actualizaciones')}
-                </Text>
-              ) : (
-                <Text style={styles.quickCardSub}>Reservaciones y viajes activos</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {/* ── Módulo Conductor ── */}
-          <Text style={styles.sectionTitle}>Módulo Conductor</Text>
-
-          <View style={styles.quickGrid}>
-            <TouchableOpacity
-              style={styles.quickCard}
-              onPress={() => navigate('driver_profile_vehicle')}
-              activeOpacity={0.8}
-            >
-              <MaterialCommunityIcons name="card-account-details" size={28} color={THEME.colors.primary} />
-              <Text style={styles.quickCardTitle}>Mi Perfil</Text>
-              <Text style={styles.quickCardSub}>Foto y datos del vehículo</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.quickCard}
+            />
+            <ActionTile
+              icon="car-arrow-right"
+              title="Publicar viaje"
+              sub="Ofrece tus lugares"
               onPress={() => navigate('publish_trip')}
-              activeOpacity={0.8}
-            >
-              <MaterialCommunityIcons name="plus-circle-outline" size={28} color={THEME.colors.primary} />
-              <Text style={styles.quickCardTitle}>Registrar Viaje</Text>
-              <Text style={styles.quickCardSub}>Publica un nuevo viaje</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.quickCard, badges.requests.count > 0 && styles.quickCardNotify]}
-              onPress={() => navigate('driver_requests')}
-              activeOpacity={0.8}
-            >
-              <SectionBadge count={badges.requests.count} />
-              <MaterialCommunityIcons name="account-multiple-check" size={28} color={THEME.colors.primary} />
-              <Text style={styles.quickCardTitle}>Solicitudes</Text>
-              {badges.requests.count > 0 ? (
-                <Text style={[styles.quickCardSub, styles.quickCardSubNotify]}>
-                  {plural(badges.requests.count, 'por responder', 'por responder')}
-                </Text>
-              ) : (
-                <Text style={styles.quickCardSub}>Gestiona pasajeros</Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.quickCard, styles.quickCardAccent]}
-              onPress={() => navigate('driver_route_setup')}
-              activeOpacity={0.8}
-            >
-              <MaterialCommunityIcons name="map-marker-path" size={28} color={THEME.colors.primary} />
-              <Text style={styles.quickCardTitle}>Ruta Actual</Text>
-              <Text style={styles.quickCardSub}>Configura tu recorrido</Text>
-            </TouchableOpacity>
+            />
           </View>
 
-          {/* ── Mi cuenta y seguridad ── */}
-          <Text style={styles.sectionTitle}>Mi Cuenta y Seguridad</Text>
+          <LaterList items={agenda.later} onOpen={openAgendaTrip} />
 
-          <View style={styles.quickGrid}>
-            <TouchableOpacity style={styles.quickCard} onPress={() => navigate('my_ratings')} activeOpacity={0.8}>
-              <MaterialCommunityIcons name="star-outline" size={28} color={THEME.colors.primary} />
-              <Text style={styles.quickCardTitle}>Calificaciones</Text>
-              <Text style={styles.quickCardSub}>Recibidas y escritas</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.quickCard, badges.documents.count > 0 && (badges.documents.critical ? styles.quickCardCritical : styles.quickCardNotify)]}
-              onPress={() => navigate('my_documents')}
-              activeOpacity={0.8}
-            >
-              <SectionBadge count={badges.documents.count} critical={badges.documents.critical} />
-              <MaterialCommunityIcons name="file-document-outline" size={28} color={badges.documents.critical ? THEME.colors.error : THEME.colors.primary} />
-              <Text style={styles.quickCardTitle}>Mis Documentos</Text>
-              <Text style={[styles.quickCardSub, badges.documents.critical && styles.quickCardSubCritical]}>
-                {badges.documents.count > 0 ? 'Hay novedades en tu revisión' : 'Estado de la revisión'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.quickCard} onPress={() => navigate('emergency_contact')} activeOpacity={0.8}>
-              <MaterialCommunityIcons name="account-heart-outline" size={28} color={THEME.colors.primary} />
-              <Text style={styles.quickCardTitle}>Contacto de Emergencia</Text>
-              <Text style={styles.quickCardSub}>Registra o actualiza</Text>
-            </TouchableOpacity>
-          </View>
+          <ImpactStrip
+            community={community}
+            status={communityStatus}
+            mine={mine}
+            onPress={() => navigate('my_impact')}
+            onRetry={refreshImpact}
+          />
 
           <TouchableOpacity
             style={styles.logoutBtn}
@@ -625,7 +506,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
             accessibilityLabel="Cerrar sesión"
           >
             <MaterialCommunityIcons name="logout" size={18} color={THEME.colors.error} />
-            <Text style={styles.logoutBtnText}>Cerrar Sesión</Text>
+            <Text style={styles.logoutBtnText}>Cerrar sesión</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -643,219 +524,38 @@ const styles = StyleSheet.create({
   },
   body: {
     padding: 16,
-    maxWidth: 600,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  welcomeCard: {
-    flexDirection: 'row',
-    backgroundColor: THEME.colors.surface,
-    borderRadius: THEME.borderRadius.lg,
-    padding: 18,
-    alignItems: 'center',
     gap: 16,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    ...THEME.shadows.card,
-    marginBottom: 16,
   },
-  avatarCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: THEME.colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: 'rgba(197, 155, 39, 0.4)',
-  },
-  userInfo: {
-    flex: 1,
-  },
-  welcomeLabel: {
-    fontSize: 11,
-    color: THEME.colors.primary,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  userName: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: THEME.colors.textPrimary,
-    marginTop: 2,
-  },
-  userEmail: {
-    fontSize: 12,
-    color: THEME.colors.textSecondary,
-    marginTop: 2,
-  },
-  roleBadge: {
-    backgroundColor: THEME.colors.surfaceAlt,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    marginTop: 6,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-  },
-  roleBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: THEME.colors.primary,
-  },
-  impactCard: {
-    backgroundColor: THEME.colors.primary,
-    borderRadius: THEME.borderRadius.lg,
-    padding: 20,
-    alignItems: 'center',
-    marginBottom: 20,
-    ...THEME.shadows.hover,
-  },
-  impactHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
-  },
-  impactTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: THEME.colors.accent,
-  },
-  impactNumber: {
-    fontSize: 34,
-    fontWeight: '900',
-    color: THEME.colors.textInverse,
-    letterSpacing: -0.5,
-  },
-  impactSubtitle: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.85)',
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  impactLoader: { marginVertical: 14 },
-  impactErrorBox: { alignItems: 'center', gap: 10, marginVertical: 6 },
-  impactRetryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: THEME.colors.accent,
-    borderRadius: 20,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-  },
-  impactRetryText: { fontSize: 13, fontWeight: '800', color: THEME.colors.primaryDark },
-  impactStatsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14, marginTop: 10 },
-  impactStat: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  impactStatText: { fontSize: 12, fontWeight: '700', color: THEME.colors.textInverse },
-  impactMineBtn: {
+  headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 12,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
-  impactMineText: { fontSize: 12, fontWeight: '700', color: THEME.colors.textInverse },
-  adminCard: {
-    flexDirection: 'row',
+  adminBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actions: {
+    flexDirection: 'row',
     gap: 12,
-    backgroundColor: THEME.colors.primary,
-    borderRadius: THEME.borderRadius.lg,
-    padding: 16,
-    marginBottom: 16,
-    minHeight: 64,
-  },
-  adminCardTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: THEME.colors.textInverse,
-  },
-  adminCardSub: {
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.8)',
-    marginTop: 2,
   },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: THEME.colors.surface,
-    borderWidth: 1.5,
-    borderColor: THEME.colors.errorBorder,
-    borderRadius: THEME.borderRadius.md,
-    height: 48,
     gap: 8,
+    minHeight: 48,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: THEME.colors.errorBorder,
+    backgroundColor: THEME.colors.surface,
   },
   logoutBtnText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
     color: THEME.colors.error,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: THEME.colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: 10,
-    marginTop: 4,
-  },
-  quickGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 20,
-  },
-  quickCard: {
-    flex: 1,
-    minWidth: '45%',
-    backgroundColor: THEME.colors.surface,
-    borderRadius: THEME.borderRadius.lg,
-    padding: 16,
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    ...THEME.shadows.card,
-  },
-  quickCardNotify: {
-    borderColor: THEME.colors.accent,
-    borderWidth: 1.5,
-    ...THEME.shadows.hover,
-  },
-  quickCardCritical: {
-    borderColor: THEME.colors.error,
-    borderWidth: 1.5,
-    backgroundColor: '#FFF7F7',
-  },
-  quickCardSubNotify: {
-    color: THEME.colors.accentDark,
-    fontWeight: '800',
-  },
-  quickCardSubCritical: {
-    color: THEME.colors.error,
-    fontWeight: '800',
-  },
-  quickCardAccent: {
-    borderColor: THEME.colors.primary,
-    borderWidth: 1.5,
-    backgroundColor: THEME.colors.primarySoft,
-  },
-  quickCardTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: THEME.colors.textPrimary,
-    textAlign: 'center',
-  },
-  quickCardSub: {
-    fontSize: 11,
-    color: THEME.colors.textSecondary,
-    textAlign: 'center',
   },
 });
