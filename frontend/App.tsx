@@ -25,17 +25,18 @@ export default function App() {
   // En web, si quedó un token guardado, primero se valida antes de mostrar el inicio de sesión.
   const [restoring, setRestoring] = useState<boolean>(() => leerToken() !== null);
 
-  const startSession = useCallback((newSession: Session) => {
+  const startSession = useCallback(async (newSession: Session) => {
     resetLocalState();
     setAuthToken(newSession.token);
-    loadLocalState(newSession.user.id);
+    // Se espera la ruta guardada para que Perfil, Publicar y el inicio ya la vean al entrar.
+    await loadLocalState(newSession.user.id);
     setSession(newSession);
     setCurrentScreen('authenticated');
   }, []);
 
   const handleLoginSuccess = (newSession: Session) => {
     guardarToken(newSession.token);
-    startSession(newSession);
+    void startSession(newSession);
   };
 
   const handleLogout = useCallback(() => {
@@ -58,8 +59,8 @@ export default function App() {
     if (!token) return;
     let vigente = true;
     getMe(token)
-      .then((user) => {
-        if (vigente) startSession({ token, user });
+      .then(async (user) => {
+        if (vigente) await startSession({ token, user });
       })
       .catch((err) => {
         // Solo un 401/403 invalida el token; sin red se conserva para el siguiente intento.

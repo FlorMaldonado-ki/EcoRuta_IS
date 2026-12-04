@@ -8,8 +8,8 @@
  *
  * Dentro del mapa:
  *  - ruta: tramo recorrido en gris y tramo restante en guinda;
- *  - marcador del conductor: cabeza del Pony en un círculo guinda con halo dorado
- *    pulsante; la cabeza siempre queda derecha y una flecha dorada gira con el rumbo;
+ *  - marcador del conductor: el auto de los Ponys visto desde arriba, que gira con el
+ *    rumbo (si el GPS no lo da, se calcula con el avance) por el camino más corto;
  *  - el marcador se desliza suave entre posiciones (animación de ~2.8 s);
  *  - la cámara sigue al conductor hasta que el usuario mueve el mapa; el botón
  *    de centrar vuelve a seguirlo.
@@ -17,7 +17,7 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { MapWebView } from './MapWebView';
-import { PONY_HEAD_DATA_URI } from '../constants/ponyMarker';
+import { CAR_MARKER_DATA_URI } from '../constants/carMarker';
 import type { TrackingDTO } from '../services/trackingService';
 
 export interface LiveTripMapProps {
@@ -42,16 +42,8 @@ function buildHtml(bottomInset: number, topInset: number) {
 <style>
   html, body, #map { margin: 0; padding: 0; height: 100%; width: 100%; background: #E9EEF2; }
   .leaflet-control-attribution { font-size: 9px; }
-  .pony { position: relative; width: 54px; height: 54px; }
-  .pony .halo { position: absolute; inset: -10px; border-radius: 50%; background: rgba(197,155,39,.38); animation: pulso 1.6s ease-out infinite; }
-  @keyframes pulso { 0% { transform: scale(.65); opacity: .9 } 100% { transform: scale(1.35); opacity: 0 } }
-  .pony .ring { position: absolute; inset: 0; border-radius: 50%; background: #fff; border: 3px solid #6B1736; box-shadow: 0 3px 10px rgba(0,0,0,.35); overflow: hidden; }
-  .pony .ring img { width: 100%; height: 100%; object-fit: contain; transform: scale(1.08); }
-  .pony .arrow { position: absolute; inset: -15px; transition: transform .6s ease; }
-  .pony .arrow::before { content: ""; position: absolute; left: 50%; top: 0; transform: translateX(-50%);
-    border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 13px solid #C59B27;
-    filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
-  .pony .arrow.off { display: none; }
+  .car { position: absolute; left: -8px; top: -17px; width: 16px; height: 34px; transition: transform .6s ease, width .25s ease, height .25s ease, left .25s ease, top .25s ease; transform-origin: 50% 50%; will-change: transform; }
+  .car img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
   .stop { width: 16px; height: 16px; border-radius: 50%; background: #C59B27; border: 3px solid #fff; box-shadow: 0 0 0 0 rgba(197,155,39,.6); }
   .stop.mine { width: 20px; height: 20px; animation: ping 1.8s infinite; }
   .stop.done { background: #94A3B8; animation: none; }
@@ -68,12 +60,12 @@ function buildHtml(bottomInset: number, topInset: number) {
 <div id="map"></div>
 <button id="centrar" aria-label="Centrar en el conductor">&#9678;</button>
 <script>
-  var PONY = ${JSON.stringify(PONY_HEAD_DATA_URI)};
+  var CAR = ${JSON.stringify(CAR_MARKER_DATA_URI)};
   var PAD = { paddingTopLeft: [40, ${topInset + 40}], paddingBottomRight: [40, ${bottomInset + 30}] };
   var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([19.7026, -101.1923], 13);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
 
-  var coords = [], hecho = null, falta = null, conductor = null, flecha = null, actual = null, ultimoIdx = 0;
+  var coords = [], hecho = null, falta = null, conductor = null, auto = null, giro = 0, actual = null, ultimoIdx = 0;
   var anim = null, seguir = true, primera = true, meta = null, capas = [];
   var btn = document.getElementById('centrar');
 
@@ -123,22 +115,42 @@ function buildHtml(bottomInset: number, topInset: number) {
   }
 
   function crearConductor(p) {
-    var html = '<div class="pony"><div class="halo"></div><div class="arrow off"></div><div class="ring"><img src="' + PONY + '" alt="" /></div></div>';
-    conductor = L.marker(p, { icon: L.divIcon({ className: '', html: html, iconSize: [54, 54], iconAnchor: [27, 27] }), zIndexOffset: 1000, interactive: false }).addTo(map);
-    flecha = conductor.getElement() && conductor.getElement().querySelector('.arrow');
+    var html = '<div class="car"><img src="' + CAR + '" alt="" /></div>';
+    // Ícono de 0×0 anclado en la posición; el auto se centra adentro y cambia de tamaño con el zoom.
+    conductor = L.marker(p, { icon: L.divIcon({ className: '', html: html, iconSize: [0, 0], iconAnchor: [0, 0] }), zIndexOffset: 1000, interactive: false }).addTo(map);
+    auto = conductor.getElement() && conductor.getElement().querySelector('.car');
+    escalarAuto();
   }
+  // Largo del auto en px según el zoom: proporcional a las calles (como Uber, algo mayor que el carril
+  // para que se distinga) y sin crecer de más al acercarse.
+  var LARGO = { 12: 18, 13: 22, 14: 26, 15: 30, 16: 34, 17: 40, 18: 46, 19: 52 };
+  function escalarAuto() {
+    if (!auto) return;
+    var z = Math.max(12, Math.min(19, Math.round(map.getZoom())));
+    var h = LARGO[z], w = Math.round(h * 0.46);
+    auto.style.width = w + 'px'; auto.style.height = h + 'px';
+    auto.style.left = (-w / 2) + 'px'; auto.style.top = (-h / 2) + 'px';
+  }
+  map.on('zoomend', escalarAuto);
+  // Rumbo entre dos puntos (0° = norte), para cuando el GPS no manda heading.
+  function rumboEntre(a, b) {
+    var dy = b[0] - a[0], dx = (b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180);
+    if (Math.abs(dy) < 1e-6 && Math.abs(dx) < 1e-6) return null;
+    return (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+  }
+  // Gira el auto por el camino más corto (de 350° a 10° son 20°, no 340°).
   function girar(rumbo) {
-    if (!flecha) flecha = conductor && conductor.getElement() && conductor.getElement().querySelector('.arrow');
-    if (!flecha) return;
-    if (rumbo === null || rumbo === undefined) { flecha.classList.add('off'); return; }
-    flecha.classList.remove('off');
-    flecha.style.transform = 'rotate(' + rumbo + 'deg)';
+    if (!auto) auto = conductor && conductor.getElement() && conductor.getElement().querySelector('.car');
+    if (!auto || rumbo === null || rumbo === undefined) return;
+    var delta = ((rumbo - giro) % 360 + 540) % 360 - 180;
+    giro += delta;
+    auto.style.transform = 'rotate(' + giro + 'deg)';
   }
   function encuadrar() {
     if (!actual) return;
     var b = L.latLngBounds([actual, actual]);
     if (meta) b.extend([meta.lat, meta.lng]);
-    if (b.getNorthEast().equals(b.getSouthWest())) map.setView(actual, 16, { animate: true });
+    if (b.getNorthEast().equals(b.getSouthWest())) map.setView(actual, 17, { animate: true });
     else map.fitBounds(b, Object.assign({ maxZoom: 17, animate: true }, PAD));
   }
   function seguirCamara() {
@@ -151,11 +163,11 @@ function buildHtml(bottomInset: number, topInset: number) {
     var destino = [m.lat, m.lng];
     meta = m.target;
     if (!conductor) {
-      actual = destino; crearConductor(destino); girar(m.heading); partir(destino);
+      actual = destino; crearConductor(destino); girar(m.heading !== null && m.heading !== undefined ? m.heading : (m.target ? rumboEntre(destino, [m.target.lat, m.target.lng]) : null)); partir(destino);
       if (primera) { primera = false; encuadrar(); }
       return;
     }
-    girar(m.heading);
+    girar(m.heading !== null && m.heading !== undefined ? m.heading : rumboEntre(actual, destino));
     var desde = actual.slice(), t0 = null, dur = 2800;
     if (anim) cancelAnimationFrame(anim);
     function paso(ts) {

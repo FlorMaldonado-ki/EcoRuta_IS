@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   View,
   Text,
   StyleSheet,
@@ -13,7 +14,8 @@ import { Header } from '../components/Header';
 import { InteractiveMap } from '../components/InteractiveMap';
 import { InputField } from '../components/InputField';
 import { THEME } from '../constants/theme';
-import { updateRouteMeetingPoints, getDriverRoute } from '../services/tripStorage';
+import { updateRouteMeetingPoints, getDriverRoute, syncDriverRoute } from '../services/tripStorage';
+import { errorMessage } from '../services/tripService';
 import type { DriverRoute, MeetingPoint, UserDTO } from '../types/api';
 
 interface DriverTestRouteScreenProps {
@@ -132,19 +134,31 @@ export const DriverTestRouteScreen: React.FC<DriverTestRouteScreenProps> = ({
     });
   };
 
-  const handleSaveRoute = () => {
+  const [savingRoute, setSavingRoute] = useState(false);
+  const [saveRouteError, setSaveRouteError] = useState<string | null>(null);
+  // Se guarda en el dispositivo y en la cuenta; el éxito solo se muestra si la API lo confirmó.
+  const handleSaveRoute = async () => {
     updateRouteMeetingPoints(meetingPoints);
-    setShowSuccessModal(true);
+    setSavingRoute(true);
+    setSaveRouteError(null);
+    try {
+      await syncDriverRoute();
+      setShowSuccessModal(true);
+    } catch (err) {
+      setSaveRouteError(`Quedó guardada en este dispositivo, pero no se pudo subir a tu cuenta: ${errorMessage(err)}. Intenta de nuevo.`);
+    } finally {
+      setSavingRoute(false);
+    }
   };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Header subtitle="Ruta de Prueba · Puntos de Encuentro" />
+      <Header compact subtitle="Puntos de encuentro" />
 
       <View style={styles.body}>
         <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.8}>
           <MaterialCommunityIcons name="arrow-left" size={20} color={THEME.colors.primary} />
-          <Text style={styles.backBtnText}>Volver a Configuración</Text>
+          <Text style={styles.backBtnText}>Volver</Text>
         </TouchableOpacity>
 
         {/* Resumen de trayecto */}
@@ -158,25 +172,18 @@ export const DriverTestRouteScreen: React.FC<DriverTestRouteScreenProps> = ({
           <View style={styles.pointsSummaryRow}>
             <View style={styles.summaryItem}>
               <Text style={styles.summaryLabel}>Origen (A)</Text>
-              <Text style={styles.summaryValue} numberOfLines={1}>
+              <Text style={styles.summaryValue} numberOfLines={2}>
                 {currentRoute.origin.text}
               </Text>
             </View>
             <MaterialCommunityIcons name="arrow-right-bold" size={18} color={THEME.colors.accent} />
             <View style={styles.summaryItem}>
               <Text style={styles.summaryLabel}>Destino (B)</Text>
-              <Text style={styles.summaryValue} numberOfLines={1}>
+              <Text style={styles.summaryValue} numberOfLines={2}>
                 {currentRoute.destination.text}
               </Text>
             </View>
           </View>
-        </View>
-
-        <View style={styles.instructionBanner}>
-          <MaterialCommunityIcons name="gesture-tap" size={22} color={THEME.colors.primary} />
-          <Text style={styles.instructionText}>
-            <Text style={{ fontWeight: '800' }}>Toca en el mapa</Text> los lugares donde puedes recoger o dejar pasajeros a lo largo de tu recorrido.
-          </Text>
         </View>
 
         {/* Mapa interactivo con modo 'edit_meeting_points' */}
@@ -203,7 +210,7 @@ export const DriverTestRouteScreen: React.FC<DriverTestRouteScreenProps> = ({
             <Text style={styles.listSubtitle}>
               {meetingPoints.length === 0
                 ? 'Ningún punto seleccionado aún.'
-                : 'Reordena o elimina según el trayecto.'}
+                : meetingPoints.length > 1 ? 'Reordénalos según el trayecto.' : 'Puedes agregar más tocando el mapa.'}
             </Text>
           </View>
 
@@ -230,13 +237,12 @@ export const DriverTestRouteScreen: React.FC<DriverTestRouteScreenProps> = ({
                   {mp.description ? (
                     <Text style={styles.pointDesc}>{mp.description}</Text>
                   ) : null}
-                  <Text style={styles.pointCoords}>
-                    📍 {mp.lat.toFixed(5)}, {mp.lng.toFixed(5)}
-                  </Text>
                 </View>
 
                 {/* Acciones de reordenamiento y borrado */}
                 <View style={styles.pointActions}>
+                  {meetingPoints.length > 1 && (
+                  <>
                   <TouchableOpacity
                     style={[styles.actionBtn, index === 0 && styles.actionBtnDisabled]}
                     onPress={() => handleMoveUp(index)}
@@ -269,6 +275,8 @@ export const DriverTestRouteScreen: React.FC<DriverTestRouteScreenProps> = ({
                       }
                     />
                   </TouchableOpacity>
+                  </>
+                  )}
 
                   <TouchableOpacity
                     style={styles.actionBtn}
@@ -291,13 +299,20 @@ export const DriverTestRouteScreen: React.FC<DriverTestRouteScreenProps> = ({
           )}
         </View>
 
+        {saveRouteError ? <Text style={styles.saveError}>{saveRouteError}</Text> : null}
         <TouchableOpacity
-          style={styles.saveBtn}
+          style={[styles.saveBtn, savingRoute && styles.saveBtnBusy]}
           onPress={handleSaveRoute}
+          disabled={savingRoute}
           activeOpacity={0.8}
+          accessibilityRole="button"
         >
-          <MaterialCommunityIcons name="check-decagram" size={22} color={THEME.colors.textInverse} />
-          <Text style={styles.saveBtnText}>Guardar Puntos de Encuentro</Text>
+          {savingRoute ? (
+            <ActivityIndicator size="small" color={THEME.colors.textInverse} />
+          ) : (
+            <MaterialCommunityIcons name="check-decagram" size={22} color={THEME.colors.textInverse} />
+          )}
+          <Text style={styles.saveBtnText}>{savingRoute ? 'Guardando…' : 'Guardar puntos'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -308,17 +323,10 @@ export const DriverTestRouteScreen: React.FC<DriverTestRouteScreenProps> = ({
             <View style={styles.modalHeader}>
               <MaterialCommunityIcons name="map-marker-plus" size={24} color={THEME.colors.primary} />
               <Text style={styles.modalTitle}>
-                {editingPointId ? 'Editar Punto de Encuentro' : 'Nuevo Punto de Encuentro'}
+                {editingPointId ? 'Editar punto de encuentro' : 'Nuevo punto de encuentro'}
               </Text>
             </View>
 
-            {selectedCoords && (
-              <View style={styles.coordsBadge}>
-                <Text style={styles.coordsText}>
-                  Coordenadas capturadas: {selectedCoords.lat.toFixed(5)}, {selectedCoords.lng.toFixed(5)}
-                </Text>
-              </View>
-            )}
 
             {formError && (
               <Text style={styles.modalError}>{formError}</Text>
@@ -463,23 +471,6 @@ const styles = StyleSheet.create({
     color: THEME.colors.textPrimary,
     marginTop: 2,
   },
-  instructionBanner: {
-    flexDirection: 'row',
-    backgroundColor: THEME.colors.primarySoft,
-    borderWidth: 1,
-    borderColor: 'rgba(107, 23, 54, 0.2)',
-    borderRadius: THEME.borderRadius.md,
-    padding: 12,
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 12,
-  },
-  instructionText: {
-    fontSize: 12,
-    color: THEME.colors.primary,
-    flex: 1,
-    lineHeight: 17,
-  },
   mapContainer: {
     borderRadius: THEME.borderRadius.lg,
     overflow: 'hidden',
@@ -563,11 +554,6 @@ const styles = StyleSheet.create({
     color: THEME.colors.textSecondary,
     marginTop: 2,
   },
-  pointCoords: {
-    fontSize: 10,
-    color: THEME.colors.textMuted,
-    marginTop: 2,
-  },
   pointActions: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -628,17 +614,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: THEME.colors.textPrimary,
   },
-  coordsBadge: {
-    backgroundColor: THEME.colors.surfaceAlt,
-    padding: 8,
-    borderRadius: THEME.borderRadius.sm,
-    marginBottom: 12,
-  },
-  coordsText: {
-    fontSize: 11,
-    color: THEME.colors.textSecondary,
-    fontFamily: 'monospace',
-  },
   modalError: {
     fontSize: 12,
     color: THEME.colors.error,
@@ -677,6 +652,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: THEME.colors.textInverse,
   },
+  saveBtnBusy: { opacity: 0.7 },
+  saveError: { fontSize: 13, color: THEME.colors.error, lineHeight: 18, marginBottom: 10 },
   // Botón de ancho completo: sin `flex` (en una columna lo aplastaba a ~30 px en web).
   successBtn: {
     alignSelf: 'stretch',

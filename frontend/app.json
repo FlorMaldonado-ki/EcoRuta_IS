@@ -36,7 +36,7 @@
         "expo-image-picker",
         {
           "photosPermission": "EcoRuta Escolar usa tu galería solo para elegir tu foto de perfil.",
-          "cameraPermission": false
+          "cameraPermission": "EcoRuta Escolar usa la cámara solo para tomar tu foto de perfil."
         }
       ]
     ]

@@ -111,7 +111,7 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Header subtitle="Configuración Inicial de Ruta" />
+      <Header compact subtitle="Ruta habitual" />
 
       <View style={styles.body}>
         <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.8}>
@@ -243,11 +243,11 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
           ) : null}
 
           <InputField
-            label="Instrucciones o notas adicionales (Opcional)"
+            label="Notas (opcional)"
             value={notes}
             onChangeText={setNotes}
             required={false}
-            placeholder="Ej. Salgo de la cochera a las 6:40 am, no mascotas."
+            placeholder="Ej. Salgo a las 6:40 a. m."
             iconName="note-text-outline"
           />
         </View>
@@ -258,9 +258,7 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
           activeOpacity={0.8}
         >
           <MaterialCommunityIcons name="map-marker-plus" size={22} color={THEME.colors.textInverse} />
-          <Text style={styles.continueBtnText}>
-            Continuar a Mapa Interactivo y Puntos de Encuentro
-          </Text>
+          <Text style={styles.continueBtnText}>Continuar al mapa</Text>
         </TouchableOpacity>
       </View>
     </ScrollView>

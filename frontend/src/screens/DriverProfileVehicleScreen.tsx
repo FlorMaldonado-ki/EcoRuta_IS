@@ -14,7 +14,6 @@ import { SelectModalField } from '../components/SelectModalField';
 import { ColorPickerModal } from '../components/ColorPickerModal';
 import { THEME } from '../constants/theme';
 import { COMMON_VEHICLE_COLORS } from '../constants/options';
-import { getDriverPhoto } from '../services/tripStorage';
 import { createVehicle, updateVehicle, getMyVehicles, getVehicleCatalog } from '../services/vehicleService';
 import { ApiError } from '../services/apiClient';
 import { errorMessage } from '../services/tripService';
@@ -28,7 +27,7 @@ interface DriverProfileVehicleScreenProps {
 }
 
 type Mode = { kind: 'list' } | { kind: 'form'; vehicle: ApiVehicleDTO | null };
-type FormErrors = Partial<Record<'photo' | 'type' | 'brand' | 'model' | 'year' | 'color' | 'plates' | 'capacity' | 'declaration', string>>;
+type FormErrors = Partial<Record<'type' | 'brand' | 'model' | 'year' | 'color' | 'plates' | 'capacity' | 'declaration', string>>;
 
 const CAPACITY_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9];
 const TYPE_ICONS: Record<VehicleType, keyof typeof MaterialCommunityIcons.glyphMap> = {
@@ -74,12 +73,9 @@ function validCustomYear(v: string): string | undefined {
 }
 
 export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProps> = ({
-  currentUser,
   onBack,
   onGoToRouteSetup,
 }) => {
-  // La foto se toma y se cambia en Perfil; aquí solo se exige antes de guardar.
-  const photoUrl = currentUser.photoUrl || getDriverPhoto() || null;
 
   const [vehicles, setVehicles] = useState<ApiVehicleDTO[]>([]);
   const [loadingVehicles, setLoadingVehicles] = useState(true);
@@ -295,7 +291,6 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
   // ── Guardar ───────────────────────────────────────────────────────────────
   const validate = (): FormErrors => {
     const err: FormErrors = {};
-    if (!photoUrl) err.photo = 'Agrega tu foto en Perfil antes de guardar el vehículo.';
     if (!type) err.type = 'Selecciona el tipo de vehículo.';
     if (brandCustom) err.brand = validCustomText(brandText, 'la marca');
     else if (!brand) err.brand = 'Selecciona la marca.';
@@ -370,25 +365,6 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
   const catalogEmpty = catalog !== null && catalog.models.length === 0;
   const backLabel = mode.kind === 'form' && vehicles.length > 0 ? 'Mis vehículos' : 'Volver';
 
-  // Solo aparece si falta la foto: se toma en Perfil, no aquí.
-  const renderPhotoNotice = () =>
-    photoUrl ? null : (
-      <View style={[styles.card, styles.photoNotice]}>
-        <MaterialCommunityIcons name="camera-account" size={22} color={THEME.colors.primary} />
-        <View style={styles.profileText}>
-          <Text style={styles.photoNoticeTitle}>Falta tu foto de perfil</Text>
-          <Text style={styles.profileHint}>
-            Los pasajeros la ven en tus viajes. Agrégala en Perfil antes de registrar tu vehículo.
-          </Text>
-          <TouchableOpacity style={styles.photoBtn} onPress={onBack} activeOpacity={0.8} accessibilityRole="button">
-            <MaterialCommunityIcons name="account-circle-outline" size={16} color={THEME.colors.primary} />
-            <Text style={styles.photoBtnText}>Ir a Perfil</Text>
-          </TouchableOpacity>
-        </View>
-        {errors.photo ? <Text style={[styles.errorText, styles.fullRow]}>{errors.photo}</Text> : null}
-      </View>
-    );
-
   const renderVehicleCard = (v: ApiVehicleDTO) => {
     const incomplete = !v.type || !v.year;
     const hex = colorHex(v.color);
@@ -457,8 +433,6 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
 
   const renderList = () => (
     <>
-      {renderPhotoNotice()}
-
       <Text style={styles.sectionTitle}>Mis vehículos</Text>
 
       {loadingVehicles ? (
@@ -587,8 +561,6 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
 
   const renderForm = () => (
     <>
-      {renderPhotoNotice()}
-
       <View style={styles.card}>
         <Text style={styles.formTitle}>{editing ? 'Editar vehículo' : 'Registrar vehículo'}</Text>
         <Text style={styles.formSubtitle}>
@@ -623,7 +595,7 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
         )}
 
         <View style={styles.fieldWrapper}>
-          <Text style={styles.fieldLabel}>Color *</Text>
+          <Text style={styles.fieldLabel}>Color <Text style={styles.requiredStar}>*</Text></Text>
           <View style={styles.chipRow}>
             {COMMON_VEHICLE_COLORS.map((c) => {
               const selected = color === c.name;
@@ -673,7 +645,7 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
         />
 
         <View style={styles.fieldWrapper}>
-          <Text style={styles.fieldLabel}>Capacidad total (incluye al conductor) *</Text>
+          <Text style={styles.fieldLabel}>Capacidad total (incluye al conductor) <Text style={styles.requiredStar}>*</Text></Text>
           <View style={styles.chipRow}>
             {CAPACITY_OPTIONS.map((n) => {
               const selected = capacity === n;
@@ -694,7 +666,7 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
               );
             })}
           </View>
-          <Text style={styles.fieldHint}>Podrás ofrecer hasta {capacity - 1} lugar(es) por viaje.</Text>
+          <Text style={styles.fieldHint}>Podrás ofrecer hasta {capacity - 1} {capacity - 1 === 1 ? 'lugar' : 'lugares'} por viaje.</Text>
           {errors.capacity ? <Text style={styles.errorText}>{errors.capacity}</Text> : null}
         </View>
 
@@ -822,24 +794,6 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     ...THEME.shadows.card,
   },
-  photoNotice: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
-  fullRow: { width: '100%' },
-  photoNoticeTitle: { fontSize: 15, fontWeight: '700', color: THEME.colors.textPrimary },
-  profileText: { flex: 1, minWidth: 0 },
-  profileHint: { fontSize: 12, color: THEME.colors.textSecondary, marginTop: 2, lineHeight: 17 },
-  photoBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    marginTop: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: THEME.borderRadius.pill,
-    borderWidth: 1,
-    borderColor: THEME.colors.primary,
-  },
-  photoBtnText: { fontSize: 13, fontWeight: '700', color: THEME.colors.primary },
   sectionTitle: {
     fontSize: 13,
     fontWeight: '800',
@@ -915,7 +869,8 @@ const styles = StyleSheet.create({
   formSubtitle: { fontSize: 13, color: THEME.colors.textSecondary, marginTop: 4, marginBottom: 14, lineHeight: 18 },
   fieldWrapper: { marginBottom: 14 },
   fieldLabel: { fontSize: 13, fontWeight: '700', color: THEME.colors.textPrimary, marginBottom: 8 },
-  fieldHint: { fontSize: 11, color: THEME.colors.textMuted, marginTop: 6 },
+  fieldHint: { fontSize: 12, color: THEME.colors.textSecondary, marginTop: 6 },
+  requiredStar: { color: THEME.colors.error },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   colorChip: {
     flexDirection: 'row',
