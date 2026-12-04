@@ -14,6 +14,14 @@ export type TrackingStage = 'on_the_way' | 'arriving' | 'on_trip' | 'arrived';
 export interface TrackingPlace { text: string; lat: number; lng: number }
 export interface TrackingPoint { name: string; lat: number; lng: number }
 
+export interface TrackingManeuver {
+  text: string;            // "Gira a la derecha en Av. Acueducto"
+  type: string;            // tipo de OSRM: turn, roundabout, fork, arrive, waypoint…
+  modifier: string | null; // left, right, slight right, uturn…
+  street: string | null;
+  distanceM: number;       // metros que faltan para la maniobra
+}
+
 export interface TrackingDTO {
   tripId: string;
   status: 'in_progress';
@@ -30,6 +38,8 @@ export interface TrackingDTO {
   } | null;
   progress: { traveledKm: number; remainingKm: number; etaMin: number; fraction: number };
   simulation: boolean;
+  /** Solo para el conductor: próxima maniobra (indicaciones dentro de la app, con datos de OSRM). */
+  nextManeuver?: TrackingManeuver | null;
   /** Solo para el conductor */
   nextStop?: {
     name: string; kind: 'pickup' | 'destination'; lat: number; lng: number;

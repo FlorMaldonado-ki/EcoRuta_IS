@@ -64,6 +64,7 @@ function trazarRecto(puntos) {
     distanciaKm: Math.round(kmRuta * 100) / 100,
     duracionMin: Math.max(1, Math.round((kmRuta / VELOCIDAD_KMH) * 60)),
     fuente: 'haversine',
+    pasos: [], // líneas rectas: no hay maniobras reales que indicar
   };
 }
 

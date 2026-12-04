@@ -48,7 +48,8 @@ async function estimarOsrm(origen, destino, opciones = {}) {
 async function trazarOsrm(puntos, opciones = {}) {
   const { timeoutMs = 6000, baseUrl = process.env.OSRM_URL || OSRM_URL_DEFECTO, fetchImpl = fetch } = opciones;
   const coords = puntos.map((p) => `${p.lng},${p.lat}`).join(';');
-  const url = `${baseUrl.replace(/\/+$/, '')}/route/v1/driving/${coords}?overview=full&geometries=geojson&alternatives=false&steps=false`;
+  // steps=true: maniobras para las indicaciones paso a paso del conductor (sin salir de la app).
+  const url = `${baseUrl.replace(/\/+$/, '')}/route/v1/driving/${coords}?overview=full&geometries=geojson&alternatives=false&steps=true`;
   const control = new AbortController();
   const timer = setTimeout(() => control.abort(Object.assign(new Error('tiempo agotado'), { name: 'TimeoutError' })), timeoutMs);
   let json;
@@ -69,7 +70,33 @@ async function trazarOsrm(puntos, opciones = {}) {
     distanciaKm: Math.round((ruta.distance / 1000) * 100) / 100,
     duracionMin: Math.max(1, Math.round(ruta.duration / 60)),
     fuente: 'osrm',
+    pasos: pasosDe(ruta),
   };
 }
 
-module.exports = { estimarOsrm, trazarOsrm, OSRM_URL_DEFECTO };
+/**
+ * Maniobras de OSRM (legs[].steps[].maneuver) → [{ lat, lng, tipo, modificador, calle, salida }].
+ * Si una parada intermedia termina un tramo, su "arrive" queda como "llegas a la parada".
+ */
+function pasosDe(ruta) {
+  const pasos = [];
+  const tramos = Array.isArray(ruta?.legs) ? ruta.legs : [];
+  tramos.forEach((tramo, i) => {
+    for (const s of Array.isArray(tramo?.steps) ? tramo.steps : []) {
+      const m = s?.maneuver;
+      if (!m || !Array.isArray(m.location)) continue;
+      const tipo = m.type === 'arrive' && i < tramos.length - 1 ? 'waypoint' : m.type;
+      pasos.push({
+        lat: m.location[1],
+        lng: m.location[0],
+        tipo,
+        modificador: m.modifier || null,
+        calle: typeof s.name === 'string' && s.name.trim() ? s.name.trim() : null,
+        salida: Number.isInteger(m.exit) ? m.exit : null,
+      });
+    }
+  });
+  return pasos;
+}
+
+module.exports = { estimarOsrm, trazarOsrm, pasosDe, OSRM_URL_DEFECTO };

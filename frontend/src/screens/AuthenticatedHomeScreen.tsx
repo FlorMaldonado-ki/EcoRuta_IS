@@ -1,3 +1,4 @@
+import { useScreenHistory } from '../hooks/useScreenHistory';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
@@ -160,6 +161,9 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
     const section = SCREEN_SECTION[screen];
     if (section) markSectionSeen(section);
   };
+
+  // Botón atrás del navegador (web) y del teléfono (Android) dentro de la app.
+  useScreenHistory(activeScreen, navigate);
 
   // Las alertas y la bandeja pueden llevar directo a una sección.
   useEffect(() => {

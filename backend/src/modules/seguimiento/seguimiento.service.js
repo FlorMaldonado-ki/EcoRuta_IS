@@ -14,6 +14,7 @@
 const { pool, withTransaction } = require('../../config/db');
 const { AppError, ValidationError } = require('../../shared/errors');
 const ruteo = require('../../shared/ruteo');
+const indicaciones = require('../../shared/ruteo/indicaciones');
 const viajesRepo = require('../viajes/viajes.repository');
 const reservasRepo = require('../reservas/reservas.repository');
 const geo = require('./geometria');
@@ -90,6 +91,11 @@ async function construir(viaje) {
   const coordenadas = geo.simplificar(trazo.coordenadas);
   const acum = geo.acumulado(coordenadas);
   for (const p of paradas) p.km = geo.proyectar(coordenadas, acum, p).km;
+  // Maniobras sobre la misma línea (km desde el inicio) para las indicaciones del conductor.
+  const pasos = (trazo.pasos || [])
+    .filter(indicaciones.esRelevante)
+    .map((p) => ({ ...p, km: geo.proyectar(coordenadas, acum, p).km, texto: indicaciones.textoManiobra(p) }))
+    .sort((a, b) => a.km - b.km);
 
   return {
     viajeId: viaje.id,
@@ -113,6 +119,7 @@ async function construir(viaje) {
       distanciaKm: trazo.distanciaKm,
       duracionMin: trazo.duracionMin,
       fuente: trazo.fuente,
+      pasos,
     },
     posicion: null,
     avanceKm: 0,
@@ -253,6 +260,24 @@ function vistaConductor(estado) {
   };
 }
 
+/**
+ * Próxima maniobra por delante del conductor (indicaciones dentro de la app, para que
+ * no tenga que salir a otra app de mapas y dejar de compartir su ubicación).
+ * null si no hay posición o la ruta no trae maniobras (respaldo en línea recta).
+ */
+function siguienteManiobra(estado) {
+  if (!estado.posicion) return null;
+  const paso = (estado.ruta.pasos || []).find((p) => p.km > estado.avanceKm + 0.015);
+  if (!paso) return null;
+  return {
+    text: paso.texto,
+    type: paso.tipo,
+    modifier: paso.modificador,
+    street: paso.calle,
+    distanceM: Math.max(0, Math.round(((paso.km - estado.avanceKm) * 1000) / 10) * 10),
+  };
+}
+
 /** Respuesta común de iniciar / consultar / ubicacion. */
 function toDTO(estado, viaje, usuarioId) {
   const esConductor = viaje.conductor_id === usuarioId;
@@ -296,7 +321,10 @@ function toDTO(estado, viaje, usuarioId) {
     },
     simulation: Boolean(estado.simulacion),
   };
-  if (esConductor) dto.nextStop = vistaConductor(estado);
+  if (esConductor) {
+    dto.nextStop = vistaConductor(estado);
+    dto.nextManeuver = siguienteManiobra(estado);
+  }
   else dto.passenger = vistaPasajero(estado, usuarioId);
   return dto;
 }
