@@ -35,7 +35,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFinishTrip } from '../hooks/useFinishTrip';
 import { useNotifications } from '../hooks/useNotifications';
 import { ApiError } from '../services/apiClient';
-import { errorMessage, getTripById } from '../services/tripService';
+import { canFinishTrip, errorMessage, getTripById } from '../services/tripService';
 import {
   getTracking,
   sendLocation,
@@ -46,7 +46,7 @@ import {
   type TrackingManeuver,
 } from '../services/trackingService';
 import { confirmAction } from '../utils/notify';
-import { formatKm } from '../utils/format';
+import { formatKm, formatTime } from '../utils/format';
 import type { TripDTO, UserDTO } from '../types/api';
 
 interface LiveTripScreenProps {
@@ -178,6 +178,12 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
   const alerted = useRef({ oneMin: false, atPickup: false, arrived: false });
 
   const { requestFinish, finishingId } = useFinishTrip(currentUser, () => onFinished?.());
+  // Reloj de 30 s: habilita "Finalizar viaje" al llegar la hora de salida sin recargar.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   // Datos frescos del viaje: la salida registrada cambia al iniciar y el pasajero aceptado ve las placas.
   useEffect(() => {
@@ -490,17 +496,26 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
             </View>
 
 
-            <TouchableOpacity
-              style={styles.primaryBtn}
-              onPress={() => requestFinish(trip)}
-              disabled={finishingId === trip.id}
-              accessibilityRole="button"
-            >
-              {finishingId === trip.id ? <ActivityIndicator size="small" color="#fff" /> : (
-                <MaterialCommunityIcons name="flag-checkered" size={18} color="#fff" />
-              )}
-              <Text style={styles.primaryBtnText}>Finalizar viaje</Text>
-            </TouchableOpacity>
+            {/* Antes de la hora de salida el botón se ve deshabilitado y dice desde cuándo,
+                en lugar de dejar tocarlo y mostrar un aviso. */}
+            {canFinishTrip(trip, nowTick) ? (
+              <TouchableOpacity
+                style={styles.primaryBtn}
+                onPress={() => requestFinish(trip)}
+                disabled={finishingId === trip.id}
+                accessibilityRole="button"
+              >
+                {finishingId === trip.id ? <ActivityIndicator size="small" color="#fff" /> : (
+                  <MaterialCommunityIcons name="flag-checkered" size={18} color="#fff" />
+                )}
+                <Text style={styles.primaryBtnText}>Finalizar viaje</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={[styles.primaryBtn, styles.primaryBtnDisabled]} accessibilityRole="text">
+                <MaterialCommunityIcons name="clock-outline" size={18} color={THEME.colors.textSecondary} />
+                <Text style={styles.primaryBtnDisabledText}>Podrás finalizar a las {formatTime(trip.departureAt)}</Text>
+              </View>
+            )}
             {isAdmin ? (
               <View style={styles.simRow}>
                 <MaterialCommunityIcons name="presentation-play" size={16} color={THEME.colors.textSecondary} />
@@ -649,6 +664,8 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.primary, borderRadius: THEME.borderRadius.lg, paddingVertical: 14,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
+  primaryBtnDisabled: { backgroundColor: THEME.colors.surfaceAlt, borderWidth: 1, borderColor: THEME.colors.border },
+  primaryBtnDisabledText: { color: THEME.colors.textSecondary, fontSize: 15, fontWeight: '600' },
   primaryBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   endBtn: { alignSelf: 'stretch' },
   endWrap: { flex: 1, backgroundColor: THEME.colors.background, alignItems: 'center', justifyContent: 'center', padding: 24 },

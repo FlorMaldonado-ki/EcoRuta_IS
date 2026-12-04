@@ -13,6 +13,15 @@
  *  - el marcador se desliza suave entre posiciones (animación de ~2.8 s);
  *  - la cámara sigue al conductor hasta que el usuario mueve el mapa; el botón
  *    de centrar vuelve a seguirlo.
+ *  - rotación (plugin leaflet-rotate):
+ *      conductor → "rumbo arriba" por defecto: el mapa gira para que hacia donde va
+ *        quede arriba, con el auto en la parte baja de la pantalla (como un navegador).
+ *        La brújula cambia a "norte arriba" y de regreso.
+ *      pasajero → norte arriba, y puede girar el mapa con dos dedos; la brújula
+ *        aparece al girarlo y lo regresa al norte.
+ *    Con el mapa girado un ángulo b, un rumbo h se ve en pantalla a h + b grados
+ *    (b = −h deja el rumbo arriba). Los íconos no giran con el mapa, por eso el auto
+ *    se rota h + b.
  */
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -28,7 +37,7 @@ export interface LiveTripMapProps {
 }
 
 type MapMessage =
-  | { type: 'route'; coordinates: [number, number][]; origin: { lat: number; lng: number; label: string };
+  | { type: 'route'; viewer: 'driver' | 'passenger'; coordinates: [number, number][]; origin: { lat: number; lng: number; label: string };
       destination: { lat: number; lng: number; label: string }; stops: { lat: number; lng: number; name: string; mine: boolean; done: boolean }[] }
   | { type: 'driver'; lat: number; lng: number; heading: number | null; target: { lat: number; lng: number } | null };
 
@@ -39,6 +48,7 @@ function buildHtml(bottomInset: number, topInset: number) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
 <style>
   html, body, #map { margin: 0; padding: 0; height: 100%; width: 100%; background: #E9EEF2; }
   .leaflet-control-attribution { font-size: 9px; }
@@ -55,19 +65,30 @@ function buildHtml(bottomInset: number, topInset: number) {
   .orig { width: 12px; height: 12px; border-radius: 50%; background: #15803D; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
   #centrar { position: absolute; right: 12px; top: ${topInset + 12}px; z-index: 999; width: 42px; height: 42px; border-radius: 21px; border: none;
     background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); font-size: 20px; color: #6B1736; display: none; cursor: pointer; }
+  #brujula { position: absolute; right: 12px; top: ${topInset + 62}px; z-index: 999; width: 42px; height: 42px; border-radius: 21px; border: none;
+    background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.25); display: none; cursor: pointer; padding: 0; }
+  #brujula svg { width: 26px; height: 26px; transition: transform .2s linear; }
+  #brujula.rumbo { background: #6B1736; }
 </style>
 </head><body>
 <div id="map"></div>
 <button id="centrar" aria-label="Centrar en el conductor">&#9678;</button>
+<button id="brujula" aria-label="Orientación del mapa"><svg viewBox="0 0 24 24"><path d="M12 2 L16 12 L12 10.5 L8 12 Z" fill="#DC2626"/><path d="M12 22 L8 12 L12 13.5 L16 12 Z" fill="#94A3B8"/></svg></button>
 <script>
   var CAR = ${JSON.stringify(CAR_MARKER_DATA_URI)};
   var PAD = { paddingTopLeft: [40, ${topInset + 40}], paddingBottomRight: [40, ${bottomInset + 30}] };
-  var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([19.7026, -101.1923], 13);
+  var map = L.map('map', { zoomControl: false, attributionControl: true, rotate: true, touchRotate: true, rotateControl: false, bearing: 0 })
+    .setView([19.7026, -101.1923], 13);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
 
   var coords = [], hecho = null, falta = null, conductor = null, auto = null, giro = 0, actual = null, ultimoIdx = 0;
   var anim = null, seguir = true, primera = true, meta = null, capas = [];
   var btn = document.getElementById('centrar');
+  var brujula = document.getElementById('brujula');
+  // viewer: 'driver' | 'passenger'; modo del conductor: 'rumbo' (rumbo arriba) | 'norte'.
+  var viewer = null, modo = 'norte', rumboActual = null, bearingMeta = 0;
+  var TOP = ${topInset}, BOTTOM = ${bottomInset};
+  var esRotable = typeof map.setBearing === 'function'; // si el plugin no cargó, el mapa sigue al norte
 
   function send(m) {
     var s = JSON.stringify(m);
@@ -76,6 +97,15 @@ function buildHtml(bottomInset: number, topInset: number) {
   function limpiarCapas() { capas.forEach(function (c) { map.removeLayer(c); }); capas = []; }
 
   function ponerRuta(m) {
+    if (viewer === null) {
+      viewer = m.viewer === 'driver' ? 'driver' : 'passenger';
+      modo = viewer === 'driver' && esRotable ? 'rumbo' : 'norte';
+      // El conductor no gira con los dedos (lo gira su rumbo); el pasajero sí.
+      if (esRotable && viewer === 'driver' && map.touchRotate) map.touchRotate.disable();
+      pintarBrujula();
+      // Si la posición llegó antes que la ruta, el primer encuadre fue "norte": rehacerlo en rumbo.
+      if (modo === 'rumbo' && conductor && seguir) encuadrar();
+    }
     coords = m.coordinates || [];
     limpiarCapas();
     if (hecho) map.removeLayer(hecho);
@@ -91,7 +121,8 @@ function buildHtml(bottomInset: number, topInset: number) {
     capas.push(L.marker([m.destination.lat, m.destination.lng], {
       icon: L.divIcon({ className: '', html: '<span class="dest">' + m.destination.label + '</span>', iconSize: null, iconAnchor: [18, 14] }), interactive: false,
     }).addTo(map));
-    if (coords.length > 1 && !conductor) map.fitBounds(L.latLngBounds(coords), PAD);
+    // En modo rumbo sin animar: una animación de zoom pendiente pisaría el zoom 17 del primer encuadre.
+    if (coords.length > 1 && !conductor) map.fitBounds(L.latLngBounds(coords), Object.assign({ animate: modo !== 'rumbo' }, PAD));
     if (actual) partir(actual);
   }
 
@@ -139,15 +170,74 @@ function buildHtml(bottomInset: number, topInset: number) {
     return (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
   }
   // Gira el auto por el camino más corto (de 350° a 10° son 20°, no 340°).
-  function girar(rumbo) {
+  function bearing() { return esRotable ? map.getBearing() : 0; }
+  // Ángulo del auto en pantalla = rumbo + giro del mapa, por el camino más corto (de 350° a 10° son 20°).
+  function pintarAuto() {
     if (!auto) auto = conductor && conductor.getElement() && conductor.getElement().querySelector('.car');
-    if (!auto || rumbo === null || rumbo === undefined) return;
-    var delta = ((rumbo - giro) % 360 + 540) % 360 - 180;
+    if (!auto || rumboActual === null) return;
+    var objetivo = rumboActual + bearing();
+    var delta = ((objetivo - giro) % 360 + 540) % 360 - 180;
     giro += delta;
     auto.style.transform = 'rotate(' + giro + 'deg)';
   }
+  function girar(rumbo) {
+    if (rumbo === null || rumbo === undefined) return;
+    rumboActual = rumbo;
+    if (viewer === 'driver' && modo === 'rumbo') bearingMeta = -rumbo;
+    pintarAuto();
+  }
+  // Brújula: la aguja apunta al norte real.
+  function pintarBrujula() {
+    var b = bearing();
+    brujula.querySelector('svg').style.transform = 'rotate(' + b + 'deg)';
+    if (viewer === 'driver') {
+      brujula.style.display = esRotable ? 'block' : 'none';
+      brujula.className = modo === 'rumbo' ? 'rumbo' : '';
+      brujula.setAttribute('aria-label', modo === 'rumbo' ? 'Poner el norte arriba' : 'Poner tu rumbo arriba');
+    } else {
+      var girado = Math.abs(((b % 360) + 360) % 360) > 1 && Math.abs(((b % 360) + 360) % 360 - 360) > 1;
+      brujula.style.display = girado ? 'block' : 'none';
+      brujula.setAttribute('aria-label', 'Regresar el norte arriba');
+    }
+  }
+  if (esRotable) map.on('rotate', function () { pintarAuto(); pintarBrujula(); });
+  // Gira el mapa suave hacia bearingMeta (rumbo arriba) por el camino corto.
+  var giroAnim = null;
+  function animarBearing() {
+    if (!esRotable || giroAnim) return;
+    function paso() {
+      var b = map.getBearing();
+      var d = ((bearingMeta - b) % 360 + 540) % 360 - 180;
+      if (Math.abs(d) < 0.5) {
+        map.setBearing(bearingMeta); giroAnim = null;
+        if (seguir && viewer === 'driver' && modo === 'rumbo') camaraRumbo();
+        return;
+      }
+      map.setBearing(b + d * 0.18);
+      if (seguir && viewer === 'driver' && modo === 'rumbo') camaraRumbo();
+      giroAnim = requestAnimationFrame(paso);
+    }
+    giroAnim = requestAnimationFrame(paso);
+  }
+  // Rumbo arriba: el auto en la parte baja del área visible (deja ver lo que viene).
+  function camaraRumbo() {
+    if (!actual) return;
+    var size = map.getSize();
+    var deseadoY = TOP + 0.68 * (size.y - TOP - BOTTOM);
+    var cp = map.latLngToContainerPoint(actual);
+    var off = L.point(cp.x - size.x / 2, cp.y - deseadoY);
+    if (Math.abs(off.x) > 0.5 || Math.abs(off.y) > 0.5) map.panBy(off, { animate: false });
+  }
   function encuadrar() {
     if (!actual) return;
+    if (viewer === 'driver' && modo === 'rumbo' && esRotable) {
+      // Si hay un zoom animado en curso, su final pisaría el nuestro: encuadrar al terminar.
+      if (map._animatingZoom) { map.once('zoomend', encuadrar); return; }
+      if (map.getZoom() < 16) map.setView(actual, 17, { animate: false });
+      animarBearing();
+      camaraRumbo();
+      return;
+    }
     var b = L.latLngBounds([actual, actual]);
     if (meta) b.extend([meta.lat, meta.lng]);
     if (b.getNorthEast().equals(b.getSouthWest())) map.setView(actual, 17, { animate: true });
@@ -155,6 +245,7 @@ function buildHtml(bottomInset: number, topInset: number) {
   }
   function seguirCamara() {
     if (!seguir || !actual) return;
+    if (viewer === 'driver' && modo === 'rumbo' && esRotable) { camaraRumbo(); return; }
     var visible = map.getBounds().pad(-0.18);
     if (!visible.contains(actual)) map.panTo(actual, { animate: true, duration: 0.8 });
   }
@@ -168,6 +259,7 @@ function buildHtml(bottomInset: number, topInset: number) {
       return;
     }
     girar(m.heading !== null && m.heading !== undefined ? m.heading : rumboEntre(actual, destino));
+    if (seguir && viewer === 'driver' && modo === 'rumbo') animarBearing();
     var desde = actual.slice(), t0 = null, dur = 2800;
     if (anim) cancelAnimationFrame(anim);
     function paso(ts) {
@@ -176,12 +268,25 @@ function buildHtml(bottomInset: number, topInset: number) {
       actual = [desde[0] + (destino[0] - desde[0]) * k, desde[1] + (destino[1] - desde[1]) * k];
       conductor.setLatLng(actual);
       partir(actual);
+      if (seguir && viewer === 'driver' && modo === 'rumbo' && esRotable) camaraRumbo();
       if (k < 1) anim = requestAnimationFrame(paso); else { anim = null; seguirCamara(); }
     }
     anim = requestAnimationFrame(paso);
   }
 
   map.on('dragstart', function () { seguir = false; btn.style.display = 'block'; });
+  brujula.addEventListener('click', function () {
+    if (viewer === 'driver') {
+      modo = modo === 'rumbo' ? 'norte' : 'rumbo';
+      bearingMeta = modo === 'rumbo' && rumboActual !== null ? -rumboActual : 0;
+      seguir = true; btn.style.display = 'none';
+      animarBearing();
+      if (modo === 'norte') setTimeout(encuadrar, 350); else encuadrar();
+    } else {
+      bearingMeta = 0; animarBearing();
+    }
+    pintarBrujula();
+  });
   btn.addEventListener('click', function () { seguir = true; btn.style.display = 'none'; encuadrar(); });
 
   window.__ecoruta = function (m) {
@@ -205,6 +310,7 @@ function routeMessage(t: TrackingDTO): MapMessage {
   const mine = t.passenger?.pickup ?? null;
   return {
     type: 'route',
+    viewer: t.viewer === 'driver' ? 'driver' : 'passenger',
     coordinates: t.route.coordinates,
     origin: { lat: t.origin.lat, lng: t.origin.lng, label: t.origin.text },
     destination: { lat: t.destination.lat, lng: t.destination.lng, label: toCampus ? 'TEC' : 'Destino' },
