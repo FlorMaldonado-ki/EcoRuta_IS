@@ -119,24 +119,30 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
         detenerCamara();
       }
     } else {
-      // Simulación de captura directa desde sensor de cámara para entornos móviles de prueba
-      // (Estricto: genera foto instantánea con timestamp, sin galería)
-      const mockCanvas = document.createElement('canvas');
-      mockCanvas.width = 400;
-      mockCanvas.height = 400;
-      const ctx = mockCanvas.getContext('2d');
-      if (ctx) {
-        ctx.fillStyle = '#6B1736';
-        ctx.fillRect(0, 0, 400, 400);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = 'bold 24px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('Conductor Verificado', 200, 180);
-        ctx.font = '16px sans-serif';
-        ctx.fillText('Captura en Vivo TecNM', 200, 220);
-        ctx.fillText(new Date().toLocaleTimeString(), 200, 250);
-        setCapturedPhoto(mockCanvas.toDataURL('image/jpeg', 0.85));
+      void tomarFotoNativa();
+    }
+  };
+
+  // iOS / Android: cámara real del sistema (frontal, recorte cuadrado).
+  const tomarFotoNativa = async () => {
+    setGalleryError(null);
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        setErrorMessage('No diste permiso para usar la cámara. Puedes permitirlo en los ajustes del teléfono o elegir una foto de tu galería.');
+        return;
       }
+      const res = await ImagePicker.launchCameraAsync({
+        cameraType: ImagePicker.CameraType.front,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.7,
+      });
+      if (res.canceled || !res.assets?.[0]?.uri) return;
+      setCapturedPhoto(res.assets[0].uri);
+      setFromGallery(false);
+    } catch (err: any) {
+      setErrorMessage('No se pudo abrir la cámara: ' + (err?.message || 'error desconocido'));
     }
   };
 
@@ -281,7 +287,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
                 ) : (
                   <View style={styles.nativeCameraPlaceholder}>
                     <MaterialCommunityIcons name="camera" size={60} color="#FFFFFF" />
-                    <Text style={styles.nativeCameraText}>Sensor de cámara listo</Text>
+                    <Text style={styles.nativeCameraText}>Toca el botón para abrir la cámara</Text>
                   </View>
                 )}
 
