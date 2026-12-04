@@ -360,7 +360,8 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
-  const typeLabel = (t: VehicleType | null) => catalog?.types.find((x) => x.key === t)?.label ?? null;
+  // Con la lista de respaldo: si el catálogo no cargó, un vehículo con tipo no debe decir "Tipo sin especificar".
+  const typeLabel = (t: VehicleType | null) => typeLabels.find((x) => x.key === t)?.label ?? null;
   const colorHex = (name: string) => COMMON_VEHICLE_COLORS.find((c) => c.name === name)?.hex;
   const catalogEmpty = catalog !== null && catalog.models.length === 0;
   const backLabel = mode.kind === 'form' && vehicles.length > 0 ? 'Mis vehículos' : 'Volver';
@@ -398,23 +399,31 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
           </View>
           <View style={styles.spec}>
             <Text style={styles.specLabel}>Capacidad</Text>
-            <Text style={styles.specValue} numberOfLines={1}>
-              {v.capacity} personas · {v.maxSeats} para pasajeros
+            <Text style={styles.specValue} numberOfLines={2}>
+              {v.capacity} ({v.maxSeats} {v.maxSeats === 1 ? 'pasajero' : 'pasajeros'})
             </Text>
           </View>
           <View style={styles.spec}>
             <Text style={styles.specLabel}>Licencia y seguro</Text>
-            <Text style={styles.specValue} numberOfLines={1}>
+            <Text style={styles.specValue} numberOfLines={2}>
               {v.licenseAndInsuranceDeclared ? 'Declarados vigentes' : 'Sin declarar'}
             </Text>
           </View>
         </View>
 
         {incomplete ? (
-          <View style={styles.warningBox}>
+          <TouchableOpacity
+            style={styles.warningBox}
+            onPress={() => openForm(v)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityHint="Abre el formulario para completar el vehículo"
+          >
             <MaterialCommunityIcons name="alert-outline" size={16} color={THEME.colors.warning} />
-            <Text style={styles.warningText}>Completa el tipo y el año desde el catálogo.</Text>
-          </View>
+            <Text style={styles.warningText}>
+              Falta {!v.type && !v.year ? 'el tipo y el año' : !v.type ? 'el tipo' : 'el año'}. <Text style={styles.warningLink}>Completar</Text>
+            </Text>
+          </TouchableOpacity>
         ) : null}
 
         <TouchableOpacity
@@ -821,10 +830,11 @@ const styles = StyleSheet.create({
   vehicleSubtitle: { fontSize: 12, color: THEME.colors.textSecondary, marginTop: 2 },
   specGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
   spec: { width: '50%', paddingRight: 8 },
-  specLabel: { fontSize: 11, fontWeight: '700', color: THEME.colors.textMuted, textTransform: 'uppercase' },
+  specLabel: { fontSize: 11, fontWeight: '700', color: THEME.colors.textSecondary, textTransform: 'uppercase' },
   specValueRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   specValue: { fontSize: 13, fontWeight: '600', color: THEME.colors.textPrimary, marginTop: 2, flexShrink: 1 },
   colorDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: THEME.colors.borderSubtle },
+  warningLink: { fontWeight: '700', color: THEME.colors.primary },
   warningBox: {
     flexDirection: 'row',
     alignItems: 'center',

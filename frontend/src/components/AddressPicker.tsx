@@ -139,7 +139,7 @@ export const AddressPicker: React.FC<AddressPickerProps> = ({ value, onChange, c
         accessibilityLabel="Usar mi ubicación actual"
         accessibilityState={{ busy: locating }}
       >
-        {locating ? <ActivityIndicator color={THEME.colors.textInverse} /> : <MaterialCommunityIcons name="crosshairs-gps" size={20} color={THEME.colors.textInverse} />}
+        {locating ? <ActivityIndicator color={THEME.colors.primary} /> : <MaterialCommunityIcons name="crosshairs-gps" size={20} color={THEME.colors.primary} />}
         <Text style={styles.gpsText}>{locating ? 'Obteniendo tu ubicación…' : 'Usar mi ubicación actual'}</Text>
       </TouchableOpacity>
 
@@ -210,8 +210,9 @@ const styles = StyleSheet.create({
   selectedTitle: { flex: 1, fontSize: 14, fontWeight: '800', color: THEME.colors.textPrimary },
   changeBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8 },
   changeText: { fontSize: 14, fontWeight: '800', color: THEME.colors.primary },
-  gpsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: THEME.borderRadius.md, backgroundColor: THEME.colors.primary, marginBottom: 12 },
-  gpsText: { fontSize: 15, fontWeight: '800', color: THEME.colors.textInverse },
+  // Atajo con contorno: el botón guinda sólido de la pantalla es el que avanza.
+  gpsBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: THEME.borderRadius.md, borderWidth: 1.5, borderColor: THEME.colors.primary, backgroundColor: THEME.colors.surface, marginBottom: 12 },
+  gpsText: { fontSize: 15, fontWeight: '700', color: THEME.colors.primary },
   disabled: { opacity: 0.6 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   line: { flex: 1, height: 1, backgroundColor: THEME.colors.border },
