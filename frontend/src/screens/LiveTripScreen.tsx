@@ -15,6 +15,7 @@ import {
   ActivityIndicator,
   Animated,
   Easing,
+  Linking,
   Platform,
   StyleSheet,
   Switch,
@@ -29,6 +30,8 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { THEME } from '../constants/theme';
 import { LiveTripMap } from '../components/LiveTripMap';
 import { DriverAvatar } from '../components/DriverAvatar';
+import { PassengerSafetyActions } from '../components/live/PassengerSafetyActions';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFinishTrip } from '../hooks/useFinishTrip';
 import { useNotifications } from '../hooks/useNotifications';
 import { ApiError } from '../services/apiClient';
@@ -50,10 +53,18 @@ interface LiveTripScreenProps {
   onBack: () => void;
   /** Después de finalizar (conductor) o al cerrar un viaje que ya terminó. */
   onFinished?: () => void;
+  /** Pasajero sin contacto de emergencia: lleva a registrarlo y vuelve al viaje. */
+  onAddEmergencyContact?: () => void;
 }
 
 type GpsState = 'starting' | 'sharing' | 'denied' | 'disabled' | 'error';
 type Ended = null | 'finished' | 'cancelled';
+
+/** Abre la parada en la app de mapas del teléfono (Google Maps; en iPhone ofrece abrirla en la app). */
+function openDirections(lat: number, lng: number) {
+  const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+  void Linking.openURL(url).catch(() => {});
+}
 
 const POLL_MS = 3000;
 const SEND_MIN_MS = 2500;
@@ -112,7 +123,8 @@ function useScreenAwake() {
   }, []);
 }
 
-export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTrip, currentUser, onBack, onFinished }) => {
+export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTrip, currentUser, onBack, onFinished, onAddEmergencyContact }) => {
+  const insets = useSafeAreaInsets();
   useScreenAwake();
   const isDriver = initialTrip.isMine ?? initialTrip.driver.id === currentUser.id;
   const isAdmin = currentUser.role === 'admin';
@@ -291,7 +303,8 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
   const waitingFirst = !pos && now - openedAt > NO_SIGNAL_S * 1000;
   const noSignal = (secondsAgo !== null && secondsAgo > NO_SIGNAL_S) || waitingFirst;
   const simulating = !!tracking?.simulation;
-  const sheetHeight = isDriver ? (isAdmin ? 290 : 250) : 270;
+  // Espacio aproximado que tapa el panel (para encuadrar el mapa). El panel mide lo que su contenido.
+  const sheetHeight = (isDriver ? (isAdmin ? 260 : 220) : 300) + insets.bottom;
 
   // ── Pantallas de cierre / error ───────────────────────────────────────────
   if (ended) {
@@ -325,11 +338,13 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
     if (passenger.stage === 'on_trip') return passenger.etaMin > 0 ? `Llegas en ${passenger.etaMin} min` : 'Llegando…';
     return passenger.etaMin > 0 ? `Llega en ${passenger.etaMin} min` : 'Llegando…';
   })();
-  const stageLabel = passenger
-    ? `${STAGES[Math.max(0, stageIdx)].label}${passenger.stage === 'arriving' || passenger.stage === 'on_the_way'
-      ? passenger.pickup ? ` · ${passenger.pickup.name}` : ''
-      : passenger.dropoff && passenger.stage === 'on_trip' ? ` · ${passenger.dropoff.name}` : ''}`
-    : '';
+  const stageLabel = passenger ? STAGES[Math.max(0, stageIdx)].label : '';
+  // Segunda línea: dónde te recoge o dónde te deja (antes iba pegado con "·" y no se entendía qué era).
+  const stagePlace = passenger
+    ? (passenger.stage === 'arriving' || passenger.stage === 'on_the_way') && passenger.pickup
+      ? `Te recoge en ${passenger.pickup.name}`
+      : passenger.stage === 'on_trip' && passenger.dropoff ? `Te deja en ${passenger.dropoff.name}` : null
+    : null;
 
   return (
     <View style={styles.screen}>
@@ -349,7 +364,8 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
       <View style={styles.mapWrap}>
         <LiveTripMap tracking={tracking} bottomInset={sheetHeight - 10} topInset={isDriver ? 44 : 0} />
 
-        {isDriver ? (
+        {/* "En vivo" ya está en la píldora; la barra solo aparece si hay algo que atender o en la demo. */}
+        {isDriver && (gps !== 'sharing' || simulating) ? (
           <View style={[styles.driverBanner, gps === 'sharing' || simulating ? styles.bannerOk : gps === 'starting' ? styles.bannerWait : styles.bannerWarn]}>
             {gps === 'sharing' || simulating ? <LiveDot color="#BBF7D0" /> : (
               <MaterialCommunityIcons name={gps === 'starting' ? 'crosshairs-gps' : 'alert-circle-outline'} size={16} color="#fff" />
@@ -383,8 +399,7 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
       </View>
 
       {/* Tarjeta inferior */}
-      <View style={[styles.sheet, { minHeight: sheetHeight }]}>
-        <View style={styles.grabber} />
+      <View style={[styles.sheet, { paddingBottom: 20 + insets.bottom }]}>
         {!tracking && !loadError ? (
           <ActivityIndicator color={THEME.colors.primary} style={{ marginTop: 24 }} accessibilityLabel="Cargando el seguimiento" />
         ) : isDriver ? (
@@ -402,11 +417,20 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
                   <Text style={styles.nextStopLabel}>
                     {tracking.nextStop.kind === 'pickup' ? 'Siguiente parada' : 'Destino'} · {tracking.nextStop.etaMin > 0 ? `${tracking.nextStop.etaMin} min` : 'llegando'} · {dist(tracking.nextStop.distanceKm)}
                   </Text>
-                  <Text style={styles.nextStopName} numberOfLines={1}>{tracking.nextStop.name}</Text>
+                  <Text style={styles.nextStopName} numberOfLines={3}>{tracking.nextStop.name}</Text>
                   {tracking.nextStop.passengers.length ? (
                     <Text style={styles.nextStopSub} numberOfLines={1}>Sube: {tracking.nextStop.passengers.join(', ')}</Text>
                   ) : null}
                 </View>
+                <TouchableOpacity
+                  style={styles.navBtn}
+                  onPress={() => openDirections(tracking.nextStop!.lat, tracking.nextStop!.lng)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Cómo llegar a ${tracking.nextStop.name} en tu app de mapas`}
+                >
+                  <MaterialCommunityIcons name="navigation-variant" size={20} color={THEME.colors.primary} />
+                  <Text style={styles.navBtnText}>Cómo llegar</Text>
+                </TouchableOpacity>
               </View>
             ) : null}
 
@@ -417,21 +441,6 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
               <Text style={styles.progressText}>{dist(tracking?.progress.remainingKm ?? 0)} restantes</Text>
             </View>
 
-            {isAdmin ? (
-              <View style={styles.simRow}>
-                <MaterialCommunityIcons name="presentation-play" size={18} color={THEME.colors.accentDark} />
-                <Text style={styles.simLabel}>Simular recorrido (modo presentación)</Text>
-                {simBusy ? <ActivityIndicator size="small" color={THEME.colors.accent} /> : null}
-                <Switch
-                  value={simulating}
-                  onValueChange={toggleSimulation}
-                  disabled={simBusy}
-                  trackColor={{ true: THEME.colors.accent, false: THEME.colors.borderSubtle }}
-                  thumbColor="#fff"
-                  accessibilityLabel="Simular recorrido"
-                />
-              </View>
-            ) : null}
 
             <TouchableOpacity
               style={styles.primaryBtn}
@@ -444,6 +453,21 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
               )}
               <Text style={styles.primaryBtnText}>Finalizar viaje</Text>
             </TouchableOpacity>
+            {isAdmin ? (
+              <View style={styles.simRow}>
+                <MaterialCommunityIcons name="presentation-play" size={16} color={THEME.colors.textSecondary} />
+                <Text style={styles.simLabel}>Simular recorrido (admin)</Text>
+                {simBusy ? <ActivityIndicator size="small" color={THEME.colors.accent} /> : null}
+                <Switch
+                  value={simulating}
+                  onValueChange={toggleSimulation}
+                  disabled={simBusy}
+                  trackColor={{ true: THEME.colors.accent, false: THEME.colors.borderSubtle }}
+                  thumbColor="#fff"
+                  accessibilityLabel="Simular recorrido"
+                />
+              </View>
+            ) : null}
           </>
         ) : (
           <>
@@ -458,7 +482,8 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
                 <View key={s.key} style={[styles.stageSeg, i <= stageIdx && pos ? styles.stageOn : null]} />
               ))}
             </View>
-            <Text style={styles.stageLabel} numberOfLines={1}>{pos ? stageLabel : 'El viaje ya inició; en cuanto llegue su ubicación lo verás en el mapa.'}</Text>
+            <Text style={styles.stageLabel} numberOfLines={2}>{pos ? stageLabel : 'El viaje ya inició; en cuanto llegue su ubicación lo verás en el mapa.'}</Text>
+            {pos && stagePlace ? <Text style={styles.stagePlace} numberOfLines={2}>{stagePlace}</Text> : null}
 
             <View style={styles.driverRow}>
               <DriverAvatar fullName={trip.driver.fullName} photoUrl={trip.driver.photoUrl} size={46} />
@@ -475,6 +500,12 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
                 <View style={styles.plates}><Text style={styles.platesText}>{trip.vehicle.plates}</Text></View>
               ) : null}
             </View>
+
+            <PassengerSafetyActions
+              trip={trip}
+              etaMin={tracking?.progress.etaMin ?? null}
+              onAddContact={() => onAddEmergencyContact?.()}
+            />
           </>
         )}
       </View>
@@ -523,18 +554,18 @@ const styles = StyleSheet.create({
   errorText: { color: THEME.colors.error, fontSize: 13, textAlign: 'center' },
   sheet: {
     position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: THEME.colors.surface,
-    borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 20,
+    borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 18, paddingTop: 18,
     shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 14, shadowOffset: { width: 0, height: -4 }, elevation: 12,
   },
-  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: THEME.colors.border, marginBottom: 12 },
   etaRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   etaText: { fontSize: 24, fontWeight: '800', color: THEME.colors.textPrimary },
   etaKm: { fontSize: 14, color: THEME.colors.textSecondary, fontWeight: '600' },
   stages: { flexDirection: 'row', gap: 5, marginTop: 12, marginBottom: 6 },
   stageSeg: { flex: 1, height: 5, borderRadius: 3, backgroundColor: THEME.colors.border },
   stageOn: { backgroundColor: THEME.colors.primary },
-  stageLabel: { color: THEME.colors.primary, fontSize: 13, fontWeight: '600', marginBottom: 14 },
-  driverRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: THEME.colors.border, paddingTop: 14 },
+  stageLabel: { color: THEME.colors.primary, fontSize: 14, fontWeight: '700' },
+  stagePlace: { color: THEME.colors.textSecondary, fontSize: 14, marginTop: 2, lineHeight: 19 },
+  driverRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: THEME.colors.border, paddingTop: 14, marginTop: 14 },
   driverName: { fontSize: 15, fontWeight: '700', color: THEME.colors.textPrimary },
   rating: { color: THEME.colors.accent, fontWeight: '700' },
   vehicle: { fontSize: 13, color: THEME.colors.textSecondary, marginTop: 2 },
@@ -551,11 +582,14 @@ const styles = StyleSheet.create({
   progressTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: THEME.colors.border, overflow: 'hidden' },
   progressFill: { height: 6, backgroundColor: THEME.colors.primary, borderRadius: 3 },
   progressText: { fontSize: 12, color: THEME.colors.textSecondary, fontWeight: '600' },
-  simRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFF8E6', borderColor: THEME.colors.accentLight,
-    borderWidth: 1, borderRadius: THEME.borderRadius.md, paddingHorizontal: 12, paddingVertical: 6, marginBottom: 12,
+  // Herramienta de demo para administradores: debajo de "Finalizar viaje" y sin color de marca.
+  simRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingHorizontal: 4 },
+  simLabel: { flex: 1, fontSize: 13, color: THEME.colors.textSecondary },
+  navBtn: {
+    alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 64, minHeight: 52, paddingHorizontal: 8,
+    borderRadius: THEME.borderRadius.md, borderWidth: 1, borderColor: THEME.colors.primary,
   },
-  simLabel: { flex: 1, fontSize: 13, color: THEME.colors.accentDark, fontWeight: '600' },
+  navBtnText: { fontSize: 12, fontWeight: '700', color: THEME.colors.primary },
   primaryBtn: {
     backgroundColor: THEME.colors.primary, borderRadius: THEME.borderRadius.lg, paddingVertical: 14,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,

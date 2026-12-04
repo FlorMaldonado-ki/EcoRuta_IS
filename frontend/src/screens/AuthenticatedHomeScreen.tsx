@@ -117,6 +117,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
   // Pantalla a la que regresa el detalle del viaje (búsqueda o mis viajes)
   const [detailReturnTo, setDetailReturnTo] = useState<ActiveScreen>('passenger_search');
   const [currentRoute, setCurrentRoute] = useState<DriverRoute | null>(null);
+  const [emergencyReturnTo, setEmergencyReturnTo] = useState<ActiveScreen | null>(null);
   const [routeReturnTo, setRouteReturnTo] = useState<ActiveScreen>('home');
   // Última pestaña visitada: las subpantallas regresan a ella.
   const [lastTab, setLastTab] = useState<TabKey>('home');
@@ -225,6 +226,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
         currentUser={user}
         onBack={() => navigate(liveReturnTo)}
         onFinished={() => { setLiveTrip(null); navigate('my_trips'); }}
+        onAddEmergencyContact={() => { setEmergencyReturnTo('live_trip'); navigate('emergency_contact'); }}
       />
     );
   }
@@ -360,7 +362,17 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
   }
 
   if (activeScreen === 'emergency_contact') {
-    return <EmergencyContactScreen onBack={goHome} />;
+    // Desde el viaje en vivo se vuelve al viaje; desde Seguridad, a la pestaña.
+    return (
+      <EmergencyContactScreen
+        onBack={() => {
+          if (emergencyReturnTo) {
+            setEmergencyReturnTo(null);
+            navigate(emergencyReturnTo);
+          } else goHome();
+        }}
+      />
+    );
   }
 
   // El panel solo existe para administradores (la API además rechaza a cualquier otro con 403).
