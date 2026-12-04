@@ -363,7 +363,9 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
           {canChooseJoin
             ? pickingOnMap
               ? 'Toca el mapa en el lugar de la ruta donde quieres que el conductor te recoja.'
-              : 'Toca un punto numerado en el mapa o en la lista para elegir dónde te unirás.'
+              : hasDriverPoints
+                ? 'Toca un punto numerado en el mapa o en la lista para elegir dónde te unirás.'
+                : 'A es la salida y B el destino. Si no eliges otro punto, te unes en la salida.'
             : 'Los números son los puntos de encuentro del conductor. Puedes ampliar o mover el mapa.'}
         </Text>
 
@@ -436,9 +438,27 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
         {/* Otro punto de la ruta propuesto por el pasajero */}
         {canChooseJoin && (
           <View style={styles.meetingPointsList}>
-            {!hasDriverPoints && (
-              <Text style={styles.meetingPointsTitle}>¿Dónde te unirás al viaje? (opcional)</Text>
+            {/* Sin paradas del conductor: un solo botón, no un radio sin alternativa. */}
+            {!hasDriverPoints && joinChoice?.kind !== 'proposed' && (
+              <TouchableOpacity
+                style={styles.pickPointBtn}
+                onPress={() => setJoinChoice({ kind: 'proposed', lat: null, lng: null })}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+              >
+                <MaterialCommunityIcons name="map-marker-plus-outline" size={18} color={THEME.colors.primary} />
+                <Text style={styles.pickPointBtnText}>Elegir otro punto en el mapa</Text>
+              </TouchableOpacity>
             )}
+            {!hasDriverPoints && joinChoice?.kind === 'proposed' && (
+              <View style={styles.pickPointHeader}>
+                <Text style={styles.meetingPointsTitle}>Tu punto de encuentro</Text>
+                <TouchableOpacity onPress={() => setJoinChoice(null)} hitSlop={8} accessibilityRole="button">
+                  <Text style={styles.pickPointUndo}>Unirme en la salida</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {hasDriverPoints && (
             <TouchableOpacity
               style={[styles.choiceItem, joinChoice?.kind === 'proposed' && styles.choiceItemActive]}
               onPress={() =>
@@ -459,6 +479,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
                 color={joinChoice?.kind === 'proposed' ? THEME.colors.primary : THEME.colors.borderSubtle}
               />
             </TouchableOpacity>
+            )}
 
             {joinChoice?.kind === 'proposed' && (
               <View style={styles.proposedBox}>
@@ -1157,6 +1178,20 @@ const styles = StyleSheet.create({
     marginTop: 4,
     marginBottom: 4,
   },
+  pickPointBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    borderRadius: THEME.borderRadius.md,
+    borderWidth: 1,
+    borderColor: THEME.colors.primary,
+    backgroundColor: THEME.colors.surface,
+  },
+  pickPointBtnText: { fontSize: 15, fontWeight: '700', color: THEME.colors.primary },
+  pickPointHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
+  pickPointUndo: { fontSize: 14, fontWeight: '600', color: THEME.colors.primary },
   meetingPointsList: {
     marginTop: 10,
   },

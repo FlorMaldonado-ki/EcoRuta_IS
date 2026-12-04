@@ -659,12 +659,15 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                         <MaterialCommunityIcons name="calendar" size={14} color={THEME.colors.primary} />
                         <Text style={styles.timeTagText}>{date}</Text>
                       </View>
-                      <View style={styles.timeTag}>
-                        <MaterialCommunityIcons name="account-clock" size={14} color={THEME.colors.accentDark} />
-                        <Text style={styles.timeTagText}>
-                          {pending} {pending === 1 ? 'solicitud' : 'solicitudes'}
-                        </Text>
-                      </View>
+                      {/* Si hay botón "Revisar solicitud", la etiqueta lo repetiría. */}
+                      {!(isUpcoming && pending > 0) && (
+                        <View style={styles.timeTag}>
+                          <MaterialCommunityIcons name="account-clock" size={14} color={THEME.colors.accentDark} />
+                          <Text style={styles.timeTagText}>
+                            {pending} {pending === 1 ? 'solicitud' : 'solicitudes'}
+                          </Text>
+                        </View>
+                      )}
                       <View style={styles.timeTag}>
                         <MaterialCommunityIcons name="account-check" size={14} color={THEME.colors.success} />
                         <Text style={styles.timeTagText}>
@@ -794,7 +797,9 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
                         </TouchableOpacity>
                       </View>
                     ) : isUpcoming ? (
-                      <Text style={styles.finishHint}>Podrás finalizarlo a partir de las {time}</Text>
+                      <Text style={styles.finishHint}>
+                        Podrás finalizarlo {date === 'Hoy' ? 'hoy' : date === 'Mañana' ? 'mañana' : `el ${date}`} a partir de las {time}
+                      </Text>
                     ) : null}
                   </TouchableOpacity>
                 );

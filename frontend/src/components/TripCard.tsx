@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { THEME } from '../constants/theme';
 import type { TripDTO } from '../types/api';
@@ -20,6 +20,8 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
   const dateFormatted = formatDay(depDate);
 
   const isFull = trip.seatsAvailable <= 0;
+  // En pantallas angostas la calificación baja de línea para no cortar el nombre.
+  const narrow = useWindowDimensions().width < 360;
 
   return (
     <TouchableOpacity
@@ -40,10 +42,10 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
           <MaterialCommunityIcons
             name={isFull ? 'car-off' : 'seat-passenger'}
             size={14}
-            color={isFull ? THEME.colors.error : THEME.colors.success}
+            color={isFull ? THEME.colors.textSecondary : THEME.colors.success}
           />
           <Text style={[styles.seatsText, isFull ? styles.seatsTextFull : styles.seatsTextAvailable]}>
-            {isFull ? 'Lleno' : `${trip.seatsAvailable} disp.`}
+            {isFull ? 'Lleno' : `${trip.seatsAvailable} ${trip.seatsAvailable === 1 ? 'lugar' : 'lugares'}`}
           </Text>
         </View>
       </View>
@@ -58,7 +60,7 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
         <View style={styles.routeDetails}>
           <View style={styles.placeItem}>
             <Text style={styles.placeLabel}>Origen</Text>
-            <Text style={styles.placeText} numberOfLines={1}>
+            <Text style={styles.placeText} numberOfLines={2}>
               {trip.origin.text}
             </Text>
           </View>
@@ -93,8 +95,13 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
                 {trip.driver.fullName}
               </Text>
               <MaterialCommunityIcons name="shield-check" size={14} color={THEME.colors.primary} />
-              <DriverRating rating={trip.driver.ratingAverage} />
+              {!narrow && <DriverRating rating={trip.driver.ratingAverage} />}
             </View>
+            {narrow && (
+              <View style={styles.ratingLine}>
+                <DriverRating rating={trip.driver.ratingAverage} />
+              </View>
+            )}
 
             <View style={styles.vehicleRow}>
               <MaterialCommunityIcons name="car-side" size={13} color={THEME.colors.textSecondary} />
@@ -197,9 +204,10 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.successBorder,
     borderWidth: 1,
   },
+  // Lleno no es un error: gris neutro en vez de rojo.
   seatsBadgeFull: {
-    backgroundColor: THEME.colors.errorBg,
-    borderColor: THEME.colors.errorBorder,
+    backgroundColor: THEME.colors.surfaceAlt,
+    borderColor: THEME.colors.border,
     borderWidth: 1,
   },
   seatsText: {
@@ -210,7 +218,7 @@ const styles = StyleSheet.create({
     color: THEME.colors.success,
   },
   seatsTextFull: {
-    color: THEME.colors.error,
+    color: THEME.colors.textSecondary,
   },
   routeContainer: {
     flexDirection: 'row',
@@ -288,6 +296,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+  ratingLine: { flexDirection: 'row', marginTop: 2 },
   driverName: {
     fontSize: 13,
     fontWeight: '700',

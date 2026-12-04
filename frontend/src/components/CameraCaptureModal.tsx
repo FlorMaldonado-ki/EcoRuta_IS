@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { THEME } from '../constants/theme';
 
 interface CameraCaptureModalProps {
@@ -29,6 +30,9 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(false);
+  // true si la foto en vista previa viene de la galería (no es captura en vivo).
+  const [fromGallery, setFromGallery] = useState(false);
+  const [galleryError, setGalleryError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -37,6 +41,8 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
       detenerCamara();
       setCapturedPhoto(null);
       setErrorMessage(null);
+      setFromGallery(false);
+      setGalleryError(null);
       return;
     }
 
@@ -72,7 +78,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
         console.warn('Error al acceder a la cámara:', err);
         setHasPermission(false);
         if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-          setErrorMessage('Permiso denegado. Para ser conductor es obligatorio autorizar el acceso a la cámara.');
+          setErrorMessage('No diste permiso para usar la cámara. Puedes permitirlo y reintentar, o elegir una foto de tu galería.');
         } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
           setErrorMessage('No se encontró ninguna cámara conectada en tu dispositivo.');
         } else {
@@ -109,6 +115,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
         setCapturedPhoto(dataUrl);
+        setFromGallery(false);
         detenerCamara();
       }
     } else {
@@ -135,8 +142,49 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
 
   const repetirCaptura = () => {
     setCapturedPhoto(null);
+    setFromGallery(false);
     iniciarCamara();
   };
+
+  // Galería: recorte cuadrado y calidad media para que la subida sea ligera.
+  const elegirDeGaleria = async () => {
+    setGalleryError(null);
+    try {
+      if (Platform.OS !== 'web') {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          setGalleryError('Necesitamos permiso para abrir tu galería. Puedes darlo en los ajustes del teléfono.');
+          return;
+        }
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.7,
+      });
+      if (res.canceled || !res.assets?.[0]?.uri) return;
+      detenerCamara();
+      setErrorMessage(null);
+      setCapturedPhoto(res.assets[0].uri);
+      setFromGallery(true);
+    } catch (err: any) {
+      setGalleryError('No se pudo abrir la galería: ' + (err?.message || 'error desconocido'));
+    }
+  };
+
+  const galleryButton = (
+    <TouchableOpacity
+      style={styles.galleryBtn}
+      onPress={elegirDeGaleria}
+      activeOpacity={0.8}
+      accessibilityRole="button"
+    >
+      <MaterialCommunityIcons name="image-multiple-outline" size={20} color="#FFFFFF" />
+      <Text style={styles.galleryBtnText}>Elegir de la galería</Text>
+    </TouchableOpacity>
+  );
+  const galleryErrorText = galleryError ? <Text style={styles.galleryError}>{galleryError}</Text> : null;
 
   const confirmarFoto = () => {
     if (capturedPhoto) {
@@ -153,7 +201,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
           <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel="Cerrar cámara">
             <MaterialCommunityIcons name="close" size={24} color="#FFFFFF" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Fotografía de Identidad</Text>
+          <Text style={styles.headerTitle}>Foto de perfil</Text>
           <View style={{ width: 40 }} />
         </View>
 
@@ -168,30 +216,39 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
               <MaterialCommunityIcons name="camera-off" size={64} color={THEME.colors.error} />
               <Text style={styles.errorTitle}>Cámara no disponible</Text>
               <Text style={styles.errorDescription}>{errorMessage}</Text>
-              <Text style={styles.errorNote}>
-                Por seguridad de la comunidad, no está permitido seleccionar fotos de la galería. La foto debe ser tomada en vivo.
-              </Text>
               <TouchableOpacity style={styles.retryBtn} onPress={iniciarCamara}>
                 <MaterialCommunityIcons name="refresh" size={18} color="#FFFFFF" />
                 <Text style={styles.retryBtnText}>Reintentar acceso a cámara</Text>
               </TouchableOpacity>
+              {galleryButton}
+              {galleryErrorText}
             </View>
           ) : capturedPhoto ? (
             <View style={styles.previewContainer}>
-              <Text style={styles.previewTitle}>Vista previa de la fotografía</Text>
+              <Text style={styles.previewTitle}>Vista previa de tu foto</Text>
               <Text style={styles.previewSubtitle}>Verifica que tu rostro sea claramente visible</Text>
               <View style={styles.photoWrapper}>
                 <Image source={{ uri: capturedPhoto }} style={styles.previewImage} />
-                <View style={styles.verifiedBadge}>
-                  <MaterialCommunityIcons name="check-decagram" size={20} color={THEME.colors.accent} />
-                  <Text style={styles.verifiedBadgeText}>Foto en vivo</Text>
-                </View>
+                {!fromGallery && (
+                  <View style={styles.verifiedBadge}>
+                    <MaterialCommunityIcons name="check-decagram" size={20} color={THEME.colors.accent} />
+                    <Text style={styles.verifiedBadgeText}>Foto en vivo</Text>
+                  </View>
+                )}
               </View>
 
               <View style={styles.previewActions}>
-                <TouchableOpacity style={styles.retakeBtn} onPress={repetirCaptura} activeOpacity={0.8}>
-                  <MaterialCommunityIcons name="camera-retake" size={20} color={THEME.colors.textPrimary} />
-                  <Text style={styles.retakeBtnText}>Repetir foto</Text>
+                <TouchableOpacity
+                  style={styles.retakeBtn}
+                  onPress={fromGallery ? elegirDeGaleria : repetirCaptura}
+                  activeOpacity={0.8}
+                >
+                  <MaterialCommunityIcons
+                    name={fromGallery ? 'image-multiple-outline' : 'camera-retake'}
+                    size={20}
+                    color={THEME.colors.textPrimary}
+                  />
+                  <Text style={styles.retakeBtnText}>{fromGallery ? 'Elegir otra' : 'Repetir foto'}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.confirmBtn} onPress={confirmarFoto} activeOpacity={0.8}>
@@ -203,7 +260,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
           ) : (
             <View style={styles.viewfinderContainer}>
               <Text style={styles.instructionsText}>
-                Ubica tu rostro dentro del círculo guía para la fotografía oficial de conductor.
+                Ubica tu rostro dentro del círculo guía. Los pasajeros verán esta foto en tus viajes.
               </Text>
 
               <View style={styles.viewfinderBox}>
@@ -240,6 +297,8 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
                 </TouchableOpacity>
                 <Text style={styles.shutterHint}>Presiona para capturar</Text>
               </View>
+              {galleryButton}
+              {galleryErrorText}
             </View>
           )}
         </View>
@@ -310,6 +369,30 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 12,
     fontStyle: 'italic',
+  },
+  galleryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 20,
+    marginTop: 16,
+    borderRadius: THEME.borderRadius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+  },
+  galleryBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+    fontSize: 15,
+  },
+  galleryError: {
+    color: '#FDA4AF',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 10,
+    maxWidth: 320,
   },
   retryBtn: {
     flexDirection: 'row',

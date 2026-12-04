@@ -5,20 +5,17 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Header } from '../components/Header';
 import { InputField } from '../components/InputField';
 import { SelectModalField } from '../components/SelectModalField';
-import { CameraCaptureModal } from '../components/CameraCaptureModal';
 import { ColorPickerModal } from '../components/ColorPickerModal';
 import { THEME } from '../constants/theme';
 import { COMMON_VEHICLE_COLORS } from '../constants/options';
-import { saveDriverPhoto, getDriverPhoto } from '../services/tripStorage';
+import { getDriverPhoto } from '../services/tripStorage';
 import { createVehicle, updateVehicle, getMyVehicles, getVehicleCatalog } from '../services/vehicleService';
-import { uploadProfilePhoto } from '../services/authService';
 import { ApiError } from '../services/apiClient';
 import { errorMessage } from '../services/tripService';
 import type { UserDTO } from '../types/api';
@@ -81,10 +78,8 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
   onBack,
   onGoToRouteSetup,
 }) => {
-  const [photoUrl, setPhotoUrl] = useState<string | null>(currentUser.photoUrl || getDriverPhoto() || null);
-  const [showCameraModal, setShowCameraModal] = useState(false);
-  const [photoUploading, setPhotoUploading] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
+  // La foto se toma y se cambia en Perfil; aquí solo se exige antes de guardar.
+  const photoUrl = currentUser.photoUrl || getDriverPhoto() || null;
 
   const [vehicles, setVehicles] = useState<ApiVehicleDTO[]>([]);
   const [loadingVehicles, setLoadingVehicles] = useState(true);
@@ -297,27 +292,10 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
     else onBack();
   };
 
-  // ── Foto ──────────────────────────────────────────────────────────────────
-  const handlePhotoCaptured = async (dataUrl: string) => {
-    setPhotoUrl(dataUrl);
-    saveDriverPhoto(dataUrl);
-    setPhotoError(null);
-    clearError('photo');
-    setPhotoUploading(true);
-    try {
-      const user = await uploadProfilePhoto(dataUrl);
-      if (user.photoUrl) setPhotoUrl(user.photoUrl);
-    } catch (err) {
-      setPhotoError(`No se pudo guardar la foto: ${errorMessage(err)}`);
-    } finally {
-      setPhotoUploading(false);
-    }
-  };
-
   // ── Guardar ───────────────────────────────────────────────────────────────
   const validate = (): FormErrors => {
     const err: FormErrors = {};
-    if (!photoUrl) err.photo = 'Toma tu fotografía de conductor antes de guardar el vehículo.';
+    if (!photoUrl) err.photo = 'Agrega tu foto en Perfil antes de guardar el vehículo.';
     if (!type) err.type = 'Selecciona el tipo de vehículo.';
     if (brandCustom) err.brand = validCustomText(brandText, 'la marca');
     else if (!brand) err.brand = 'Selecciona la marca.';
@@ -390,46 +368,26 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
   const typeLabel = (t: VehicleType | null) => catalog?.types.find((x) => x.key === t)?.label ?? null;
   const colorHex = (name: string) => COMMON_VEHICLE_COLORS.find((c) => c.name === name)?.hex;
   const catalogEmpty = catalog !== null && catalog.models.length === 0;
-  const backLabel = mode.kind === 'form' && vehicles.length > 0 ? 'Mis vehículos' : 'Regresar';
+  const backLabel = mode.kind === 'form' && vehicles.length > 0 ? 'Mis vehículos' : 'Volver';
 
-  const renderPhotoCard = () => (
-    <View style={styles.card}>
-      <View style={styles.profileRow}>
-        {photoUrl ? (
-          <Image source={{ uri: photoUrl }} style={styles.profilePhoto} resizeMode="cover" />
-        ) : (
-          <View style={[styles.profilePhoto, styles.noPhoto]}>
-            <MaterialCommunityIcons name="camera-plus-outline" size={30} color={THEME.colors.primary} />
-          </View>
-        )}
+  // Solo aparece si falta la foto: se toma en Perfil, no aquí.
+  const renderPhotoNotice = () =>
+    photoUrl ? null : (
+      <View style={[styles.card, styles.photoNotice]}>
+        <MaterialCommunityIcons name="camera-account" size={22} color={THEME.colors.primary} />
         <View style={styles.profileText}>
-          <Text style={styles.profileName} numberOfLines={2}>{currentUser.fullName}</Text>
+          <Text style={styles.photoNoticeTitle}>Falta tu foto de perfil</Text>
           <Text style={styles.profileHint}>
-            {photoUrl
-              ? 'Los pasajeros verán esta foto en tus viajes.'
-              : 'Toma tu foto con la cámara de la app (no se permiten fotos de galería).'}
+            Los pasajeros la ven en tus viajes. Agrégala en Perfil antes de registrar tu vehículo.
           </Text>
-          <TouchableOpacity
-            style={styles.photoBtn}
-            onPress={() => setShowCameraModal(true)}
-            disabled={photoUploading}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-          >
-            {photoUploading ? (
-              <ActivityIndicator size="small" color={THEME.colors.primary} />
-            ) : (
-              <MaterialCommunityIcons name="camera" size={16} color={THEME.colors.primary} />
-            )}
-            <Text style={styles.photoBtnText}>
-              {photoUploading ? 'Guardando foto...' : photoUrl ? 'Cambiar foto' : 'Tomar foto'}
-            </Text>
+          <TouchableOpacity style={styles.photoBtn} onPress={onBack} activeOpacity={0.8} accessibilityRole="button">
+            <MaterialCommunityIcons name="account-circle-outline" size={16} color={THEME.colors.primary} />
+            <Text style={styles.photoBtnText}>Ir a Perfil</Text>
           </TouchableOpacity>
         </View>
+        {errors.photo ? <Text style={[styles.errorText, styles.fullRow]}>{errors.photo}</Text> : null}
       </View>
-      {photoError || errors.photo ? <Text style={styles.errorText}>{photoError ?? errors.photo}</Text> : null}
-    </View>
-  );
+    );
 
   const renderVehicleCard = (v: ApiVehicleDTO) => {
     const incomplete = !v.type || !v.year;
@@ -499,7 +457,7 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
 
   const renderList = () => (
     <>
-      {renderPhotoCard()}
+      {renderPhotoNotice()}
 
       <Text style={styles.sectionTitle}>Mis vehículos</Text>
 
@@ -629,7 +587,7 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
 
   const renderForm = () => (
     <>
-      {renderPhotoCard()}
+      {renderPhotoNotice()}
 
       <View style={styles.card}>
         <Text style={styles.formTitle}>{editing ? 'Editar vehículo' : 'Registrar vehículo'}</Text>
@@ -795,7 +753,7 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
 
   return (
     <View style={styles.container}>
-      <Header subtitle="Mi perfil de conductor" />
+      <Header compact subtitle="Mi vehículo" />
       <View style={styles.navBar}>
         <TouchableOpacity
           style={styles.backButton}
@@ -830,11 +788,6 @@ export const DriverProfileVehicleScreen: React.FC<DriverProfileVehicleScreenProp
         {mode.kind === 'list' ? renderList() : renderForm()}
       </ScrollView>
 
-      <CameraCaptureModal
-        visible={showCameraModal}
-        onClose={() => setShowCameraModal(false)}
-        onPhotoCaptured={handlePhotoCaptured}
-      />
       <ColorPickerModal
         visible={showCustomColorModal}
         onClose={() => setShowCustomColorModal(false)}
@@ -869,23 +822,10 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     ...THEME.shadows.card,
   },
-  profileRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  profilePhoto: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 2,
-    borderColor: THEME.colors.accent,
-  },
-  noPhoto: {
-    backgroundColor: THEME.colors.primarySoft,
-    borderStyle: 'dashed',
-    borderColor: THEME.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  photoNotice: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 },
+  fullRow: { width: '100%' },
+  photoNoticeTitle: { fontSize: 15, fontWeight: '700', color: THEME.colors.textPrimary },
   profileText: { flex: 1, minWidth: 0 },
-  profileName: { fontSize: 16, fontWeight: '800', color: THEME.colors.textPrimary },
   profileHint: { fontSize: 12, color: THEME.colors.textSecondary, marginTop: 2, lineHeight: 17 },
   photoBtn: {
     flexDirection: 'row',

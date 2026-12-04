@@ -3,13 +3,16 @@
  * menú lateral: vehículo, ruta habitual, documentos, impacto, administración y salir.
  */
 import React, { useEffect, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Header } from '../components/Header';
+import { CameraCaptureModal } from '../components/CameraCaptureModal';
 import { NotificationBell } from '../components/NotificationBell';
 import { HubRow, HubSection } from '../components/nav/HubList';
 import { THEME } from '../constants/theme';
-import { getDriverRoute } from '../services/tripStorage';
+import { getDriverPhoto, getDriverRoute, saveDriverPhoto } from '../services/tripStorage';
+import { uploadProfilePhoto } from '../services/authService';
+import { errorMessage } from '../services/tripService';
 import { getMyVehicles } from '../services/vehicleService';
 import { useNotifications } from '../hooks/useNotifications';
 import { useImpact } from '../hooks/useImpact';
@@ -52,6 +55,25 @@ export const ProfileScreen: React.FC<Props> = ({
   const isAdmin = currentUser.role === 'admin';
   const route = getDriverRoute();
   const routeReady = !!route && (route.meetingPoints ?? []).length > 0;
+  // Foto de perfil: cámara de la app o galería; se sube al confirmar.
+  const [photoUrl, setPhotoUrl] = useState<string | null>(currentUser.photoUrl || getDriverPhoto() || null);
+  const [showCamera, setShowCamera] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const handlePhotoCaptured = async (dataUrl: string) => {
+    setPhotoUrl(dataUrl);
+    saveDriverPhoto(dataUrl);
+    setPhotoError(null);
+    setPhotoUploading(true);
+    try {
+      const user = await uploadProfilePhoto(dataUrl);
+      if (user.photoUrl) setPhotoUrl(user.photoUrl);
+    } catch (err) {
+      setPhotoError(`No se pudo guardar la foto: ${errorMessage(err)}`);
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
   // undefined = cargando; null = no tiene vehículo activo.
   const [vehicle, setVehicle] = useState<{ brand: string; model: string; color: string } | null | undefined>(undefined);
   useEffect(() => {
@@ -70,13 +92,28 @@ export const ProfileScreen: React.FC<Props> = ({
 
       <View style={styles.body}>
         <View style={styles.identity}>
-          <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {currentUser.photoUrl ? (
-              <Image source={{ uri: currentUser.photoUrl }} style={styles.avatarImg} />
-            ) : (
-              <Text style={styles.avatarText}>{initialsOf(currentUser.fullName)}</Text>
-            )}
-          </View>
+          <TouchableOpacity
+            onPress={() => setShowCamera(true)}
+            disabled={photoUploading}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={photoUrl ? 'Cambiar foto de perfil' : 'Agregar foto de perfil'}
+          >
+            <View style={styles.avatar}>
+              {photoUrl ? (
+                <Image source={{ uri: photoUrl }} style={styles.avatarImg} />
+              ) : (
+                <Text style={styles.avatarText}>{initialsOf(currentUser.fullName)}</Text>
+              )}
+            </View>
+            <View style={styles.cameraBadge}>
+              {photoUploading ? (
+                <ActivityIndicator size="small" color={C.textInverse} />
+              ) : (
+                <MaterialCommunityIcons name="camera" size={14} color={C.textInverse} />
+              )}
+            </View>
+          </TouchableOpacity>
           <View style={styles.identityText}>
             <Text style={styles.name} accessibilityRole="header">
               {currentUser.fullName}
@@ -93,8 +130,20 @@ export const ProfileScreen: React.FC<Props> = ({
               <MaterialCommunityIcons name="check-decagram" size={13} color={C.success} />
               <Text style={styles.verifiedText}>{isAlumno ? 'Alumno verificado' : 'Docente verificado'}</Text>
             </View>
+            <TouchableOpacity
+              style={styles.photoLink}
+              onPress={() => setShowCamera(true)}
+              disabled={photoUploading}
+              hitSlop={8}
+              accessibilityRole="button"
+            >
+              <Text style={styles.photoLinkText}>
+                {photoUploading ? 'Guardando foto…' : photoUrl ? 'Cambiar foto' : 'Agregar foto'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
+        {photoError ? <Text style={styles.photoError}>{photoError}</Text> : null}
 
         <HubSection title="Como conductor">
           <HubRow
@@ -155,6 +204,11 @@ export const ProfileScreen: React.FC<Props> = ({
           <HubRow icon="logout" title="Cerrar sesión" tone="danger" onPress={onLogout} />
         </HubSection>
       </View>
+      <CameraCaptureModal
+        visible={showCamera}
+        onClose={() => setShowCamera(false)}
+        onPhotoCaptured={handlePhotoCaptured}
+      />
     </ScrollView>
   );
 };
@@ -185,6 +239,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarImg: { width: '100%', height: '100%' },
+  cameraBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: C.primary,
+    borderWidth: 2,
+    borderColor: C.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoLink: { alignSelf: 'flex-start', marginTop: 8, minHeight: 24, justifyContent: 'center' },
+  photoLinkText: { fontSize: 14, fontWeight: '700', color: C.primary },
+  photoError: { fontSize: 13, color: C.error, lineHeight: 18, marginTop: -8 },
   avatarText: { fontSize: 22, fontWeight: '700', color: C.primary },
   identityText: { flex: 1, minWidth: 0, gap: 2 },
   name: { fontSize: 18, fontWeight: '700', color: C.textPrimary },
