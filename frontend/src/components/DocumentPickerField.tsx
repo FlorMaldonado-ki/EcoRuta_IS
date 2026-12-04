@@ -5,12 +5,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   Platform,
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AttachedFile } from '../types/registration';
+import { notify } from '../utils/notify';
 import { THEME } from '../constants/theme';
 
 interface DocumentPickerFieldProps {
@@ -66,10 +66,7 @@ export const DocumentPickerField: React.FC<DocumentPickerFieldProps> = ({
     } catch (err) {
       console.warn('Error al seleccionar documento:', err);
       // Fallback para entornos donde el selector falle o se cancele con excepción
-      Alert.alert(
-        'Aviso',
-        'No se pudo abrir el selector de archivos del dispositivo. Intenta nuevamente.'
-      );
+      notify('No se pudo abrir el selector', 'No se pudo abrir el selector de archivos del dispositivo. Intenta nuevamente.');
     } finally {
       setIsLoading(false);
     }

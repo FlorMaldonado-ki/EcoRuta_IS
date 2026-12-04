@@ -6,6 +6,7 @@ import { RegisterScreen } from './src/screens/RegisterScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { AuthenticatedHomeScreen } from './src/screens/AuthenticatedHomeScreen';
 import { THEME } from './src/constants/theme';
+import { DialogHost } from './src/components/AppDialog';
 import { ApiError, setAuthToken, setUnauthorizedHandler } from './src/services/apiClient';
 import { getMe } from './src/services/authService';
 import { loadLocalState, resetLocalState } from './src/services/tripStorage';
@@ -116,6 +117,8 @@ export default function App() {
             </NotificationsProvider>
           )}
         </View>
+        {/* Avisos y confirmaciones propios de la app (en vez de los del sistema). */}
+        <DialogHost />
       </SafeAreaView>
     </SafeAreaProvider>
   );
