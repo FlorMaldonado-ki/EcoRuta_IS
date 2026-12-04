@@ -78,7 +78,7 @@ export const UserTypeSelector: React.FC<UserTypeSelectorProps> = ({
           ]}
           accessibilityRole="radio"
           accessibilityState={{ checked: isMaestro }}
-          accessibilityLabel="Seleccionar tipo de usuario: Maestro"
+          accessibilityLabel="Seleccionar tipo de usuario: Docente"
         >
           <View style={styles.cardHeader}>
             <View style={[styles.radioCircle, isMaestro && styles.radioCircleSelected]}>
@@ -94,7 +94,7 @@ export const UserTypeSelector: React.FC<UserTypeSelectorProps> = ({
           </View>
 
           <Text style={[styles.cardTitle, isMaestro && styles.cardTitleSelected]}>
-            Maestro
+            Docente
           </Text>
           <Text style={styles.cardDescription}>
             Docente o personal con carga horaria del semestre actual.

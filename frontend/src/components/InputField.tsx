@@ -17,6 +17,8 @@ interface InputFieldProps extends TextInputProps {
   error?: string;
   helperText?: string;
   isPassword?: boolean;
+  /** Para mover el foco entre campos (p. ej. "Siguiente" del teclado). */
+  inputRef?: React.Ref<React.ComponentRef<typeof TextInput>>;
 }
 
 export const InputField: React.FC<InputFieldProps> = ({
@@ -26,6 +28,7 @@ export const InputField: React.FC<InputFieldProps> = ({
   error,
   helperText,
   isPassword = false,
+  inputRef,
   ...props
 }) => {
   const [isFocused, setIsFocused] = useState(false);
@@ -65,6 +68,7 @@ export const InputField: React.FC<InputFieldProps> = ({
         )}
 
         <TextInput
+          ref={inputRef}
           style={[styles.input, iconName ? styles.inputWithIcon : undefined]}
           placeholderTextColor={THEME.colors.textMuted}
           secureTextEntry={isPassword && !showPassword}

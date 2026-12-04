@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  TextInput,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Header } from '../components/Header';
@@ -63,6 +64,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     return valid;
   };
 
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
   const handleLogin = async () => {
     if (!validate()) return;
 
@@ -116,7 +119,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <View style={styles.iconCircle}>
                 <MaterialCommunityIcons name="account-lock-outline" size={32} color={THEME.colors.primary} />
               </View>
-              <Text style={styles.title}>Iniciar Sesión</Text>
+              <Text style={styles.title}>Iniciar sesión</Text>
               <Text style={styles.subtitle}>
                 Accede con tu cuenta institucional para coordinar y compartir rutas escolares.
               </Text>
@@ -135,6 +138,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               helperText={`Dominio obligatorio: ${INSTITUTIONAL_DOMAIN}`}
               keyboardType="email-address"
               autoCapitalize="none"
+              autoComplete="email"
+              returnKeyType="next"
+              onSubmitEditing={() => passwordRef.current?.focus()}
             />
 
             <InputField
@@ -147,6 +153,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 if (passwordError) setPasswordError(undefined);
               }}
               error={passwordError}
+              inputRef={passwordRef}
+              returnKeyType="go"
+              autoComplete="current-password"
+              onSubmitEditing={() => void handleLogin()}
               isPassword
             />
 
@@ -174,7 +184,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               ) : (
                 <View style={styles.loadingRow}>
                   <MaterialCommunityIcons name="login" size={20} color={THEME.colors.textInverse} />
-                  <Text style={styles.submitButtonText}>Iniciar Sesión</Text>
+                  <Text style={styles.submitButtonText}>Iniciar sesión</Text>
                 </View>
               )}
             </TouchableOpacity>
