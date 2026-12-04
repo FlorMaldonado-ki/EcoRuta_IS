@@ -46,7 +46,7 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
               <MaterialCommunityIcons name="check-decagram" size={48} color={THEME.colors.primary} />
             </View>
 
-            <Text style={styles.title}>¡Registro Exitoso!</Text>
+            <Text style={styles.title}>¡Registro exitoso!</Text>
             <Text style={styles.subtitle}>
               Tu cuenta de EcoRuta Escolar se creó. Solo falta verificar tu correo institucional para activarla.
             </Text>
@@ -73,7 +73,7 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
                     color={THEME.colors.primary}
                   />
                   <Text style={styles.userTypeText}>
-                    {isAlumno ? 'Alumno' : 'Maestro'}
+                    {isAlumno ? 'Alumno' : 'Docente'}
                   </Text>
                 </View>
               </View>

@@ -1,12 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, Text, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { RegisterScreen } from './src/screens/RegisterScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { AuthenticatedHomeScreen } from './src/screens/AuthenticatedHomeScreen';
 import { THEME } from './src/constants/theme';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ApiError, setAuthToken, setUnauthorizedHandler } from './src/services/apiClient';
 import { getMe } from './src/services/authService';
 import { loadLocalState, resetLocalState } from './src/services/tripStorage';
@@ -91,65 +90,8 @@ export default function App() {
       <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
         <StatusBar style="light" />
 
-        {currentScreen !== 'authenticated' && (
-          <View style={styles.navBar}>
-            <TouchableOpacity
-              style={[
-                styles.navTab,
-                currentScreen === 'register' && styles.navTabActive,
-              ]}
-              onPress={() => setCurrentScreen('register')}
-              activeOpacity={0.8}
-            >
-              <MaterialCommunityIcons
-                name="account-plus"
-                size={16}
-                color={
-                  currentScreen === 'register'
-                    ? THEME.colors.accent
-                    : 'rgba(255, 255, 255, 0.65)'
-                }
-              />
-              <Text
-                style={[
-                  styles.navTabText,
-                  currentScreen === 'register' && styles.navTabTextActive,
-                ]}
-              >
-                Registro
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.navTab,
-                currentScreen === 'login' && styles.navTabActive,
-              ]}
-              onPress={() => setCurrentScreen('login')}
-              activeOpacity={0.8}
-            >
-              <MaterialCommunityIcons
-                name="login"
-                size={16}
-                color={
-                  currentScreen === 'login'
-                    ? THEME.colors.accent
-                    : 'rgba(255, 255, 255, 0.65)'
-                }
-              />
-              <Text
-                style={[
-                  styles.navTabText,
-                  currentScreen === 'login' && styles.navTabTextActive,
-                ]}
-              >
-                Iniciar Sesión
-              </Text>
-            </TouchableOpacity>
-
-          </View>
-        )}
-
+        {/* Sin barra de pestañas arriba: se cambia entre registro e inicio de sesión con
+            los enlaces de cada tarjeta (antes había tres formas y se veían dos encabezados). */}
         <View style={styles.content}>
           {currentScreen === 'register' && (
             <RegisterScreen onNavigateToLogin={() => setCurrentScreen('login')} />
@@ -193,39 +135,6 @@ const styles = StyleSheet.create({
     color: THEME.colors.textInverse,
     fontSize: 15,
     fontWeight: '600',
-  },
-  navBar: {
-    flexDirection: 'row',
-    backgroundColor: THEME.colors.primaryDark,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    gap: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(197, 155, 39, 0.25)',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-  },
-  navTab: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    gap: 6,
-  },
-  navTabActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(197, 155, 39, 0.5)',
-  },
-  navTabText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.65)',
-  },
-  navTabTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
   content: {
     flex: 1,

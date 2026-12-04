@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -50,6 +50,9 @@ interface RegisterScreenProps {
 export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogin }) => {
   const [formData, setFormData] = useState<RegistrationFormData>(initialFormData);
   const [errors, setErrors] = useState<FormErrors>({});
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  // Cuántos datos faltaban en el último intento (para el resumen arriba del botón).
+  const [missingCount, setMissingCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -100,7 +103,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogi
     const newErrors: FormErrors = {};
 
     if (!formData.userType) {
-      newErrors.userType = 'Debes seleccionar obligatoriamente si eres Alumno o Maestro.';
+      newErrors.userType = 'Elige si eres alumno o docente.';
     }
 
     if (!formData.fullName.trim()) {
@@ -156,13 +159,18 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogi
     }
 
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    const faltan = Object.keys(newErrors);
+    setMissingCount(faltan.length);
+    // Si falta algo arriba (no solo aceptar los términos), sube a verlo: el botón está hasta abajo.
+    if (faltan.some((k) => k !== 'termsAccepted')) scrollRef.current?.scrollTo({ y: 0, animated: true });
+    return faltan.length === 0;
   };
 
   const handleSubmit = async () => {
     if (!validateForm()) {
       return;
     }
+    setMissingCount(0);
 
     setIsSubmitting(true);
     try {
@@ -199,6 +207,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogi
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
+        ref={scrollRef}
         style={styles.scrollContainer}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -208,7 +217,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogi
         <View style={styles.formWrapper}>
           <View style={styles.mainCard}>
             <View style={styles.formHeader}>
-              <Text style={styles.formTitle}>Registro de Usuario</Text>
+              <Text style={styles.formTitle}>Crear cuenta</Text>
               <Text style={styles.formSubtitle}>
                 Crea tu cuenta institucional para comenzar a compartir viajes hacia y desde el campus del TecNM.
               </Text>
@@ -254,7 +263,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogi
 
             <InputField
               label="Contraseña"
-              placeholder="Mínimo 8 caracteres (letras y números)"
+              placeholder="Crea una contraseña"
               iconName="lock-outline"
               value={formData.password}
               onChangeText={(text) => {
@@ -265,9 +274,10 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogi
               isPassword
             />
 
-            {formData.password.length > 0 && (
+            {/* Las reglas se ven desde el inicio (antes vivían en el texto de ejemplo y se cortaban). */}
+            {(
               <View style={styles.passwordRulesBox}>
-                <Text style={styles.passwordRulesTitle}>Requisitos de seguridad:</Text>
+                <Text style={styles.passwordRulesTitle}>Tu contraseña necesita</Text>
                 <View style={styles.rulesRow}>
                   <View style={styles.ruleItem}>
                     <MaterialCommunityIcons
@@ -338,7 +348,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogi
               <View style={styles.dynamicSection}>
                 <View style={styles.dynamicHeader}>
                   <MaterialCommunityIcons name="school" size={20} color={THEME.colors.primary} />
-                  <Text style={styles.dynamicTitle}>Requisitos de Alumno</Text>
+                  <Text style={styles.dynamicTitle}>Requisitos de alumno</Text>
                 </View>
 
                 <SelectModalField
@@ -375,7 +385,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogi
               <View style={styles.dynamicSection}>
                 <View style={styles.dynamicHeader}>
                   <MaterialCommunityIcons name="account-tie" size={20} color={THEME.colors.primary} />
-                  <Text style={styles.dynamicTitle}>Requisitos de Maestro</Text>
+                  <Text style={styles.dynamicTitle}>Requisitos de docente</Text>
                 </View>
 
                 <SelectModalField
@@ -408,14 +418,6 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogi
               </View>
             )}
 
-            {!formData.userType && (
-              <View style={styles.unselectedTypeBox}>
-                <MaterialCommunityIcons name="cursor-pointer" size={20} color={THEME.colors.accentDark} />
-                <Text style={styles.unselectedTypeText}>
-                  Selecciona arriba si eres <Text style={styles.boldText}>Alumno</Text> o <Text style={styles.boldText}>Maestro</Text> para desplegar los campos y requisitos documentales correspondientes.
-                </Text>
-              </View>
-            )}
 
             <View style={styles.termsSection}>
               <TouchableOpacity
@@ -471,6 +473,13 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogi
               ) : null}
             </View>
 
+            {missingCount > 0 && Object.keys(errors).length > 0 ? (
+              <Text style={styles.missingSummary} accessibilityLiveRegion="polite">
+                {Object.keys(errors).length === 1
+                  ? 'Te falta 1 dato. Revisa el campo en rojo.'
+                  : `Te faltan ${Object.keys(errors).length} datos. Revisa los campos en rojo.`}
+              </Text>
+            ) : null}
             <TouchableOpacity
               style={[
                 styles.submitButton,
@@ -531,6 +540,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ onNavigateToLogi
 };
 
 const styles = StyleSheet.create({
+  missingSummary: { fontSize: 14, fontWeight: '600', color: THEME.colors.error, textAlign: 'center', marginBottom: 10 },
   keyboardAvoid: {
     flex: 1,
     backgroundColor: THEME.colors.background,
@@ -640,23 +650,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: THEME.colors.primary,
-  },
-  unselectedTypeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: THEME.colors.warningBg,
-    borderRadius: THEME.borderRadius.md,
-    padding: 14,
-    marginVertical: 14,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(197, 155, 39, 0.35)',
-  },
-  unselectedTypeText: {
-    fontSize: 13,
-    color: '#78350F',
-    flex: 1,
-    lineHeight: 18,
   },
   boldText: {
     fontWeight: '700',
