@@ -63,6 +63,7 @@ app.get('/api/health', async (_req, res) => {
 });
 
 app.use('/api', limites.general);
+app.use('/api', limites.seguimiento);
 app.use('/api/auth', auth);
 // Sub-rutas de /api/me primero: el router `me` solo atiende GET/PATCH /api/me.
 app.use('/api/me/vehiculos', misVehiculos);
