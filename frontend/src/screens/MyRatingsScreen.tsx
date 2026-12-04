@@ -136,12 +136,21 @@ export const MyRatingsScreen: React.FC<Props> = ({ currentUser, onBack, onGoToMy
       {loading && !error && (tab === 'received' ? received : given).length === 0 ? <LoadingState /> : null}
 
       {!loading && !error && tab === 'received' && received.length === 0 ? (
-        <EmptyState
-          icon="star-shooting-outline"
-          title="Todavía no tienes calificaciones"
-          message="Cuando termines un viaje, las personas con las que viajaste podrán calificarte."
-          action={<Button label="Ver mis viajes" icon="calendar-check" variant="secondary" small onPress={onGoToMyTrips} />}
-        />
+        // Con calificaciones pero sin comentarios (o ya borrados a los 30 días) no se dice "no tienes".
+        summary && summary.count > 0 ? (
+          <EmptyState
+            icon="comment-outline"
+            title="Tus calificaciones no traen comentarios"
+            message="Aquí aparecen las que incluyen un comentario. Los comentarios se borran a los 30 días."
+          />
+        ) : (
+          <EmptyState
+            icon="star-shooting-outline"
+            title="Todavía no tienes calificaciones"
+            message="Cuando termines un viaje, las personas con las que viajaste podrán calificarte."
+            action={<Button label="Ver mis viajes" icon="calendar-check" variant="secondary" small onPress={onGoToMyTrips} />}
+          />
+        )
       ) : null}
       {!loading && !error && tab === 'given' && given.length === 0 ? (
         <EmptyState icon="pencil-off-outline" title="Aún no has calificado a nadie" message="Podrás calificar desde el detalle de un viaje finalizado." />

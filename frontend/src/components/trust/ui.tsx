@@ -77,13 +77,16 @@ export const Screen: React.FC<ScreenProps> = ({
     keyboardShouldPersistTaps="handled"
     refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={THEME.colors.primary} /> : undefined}
   >
-    <Header subtitle={headerSubtitle ?? title} />
-    <View style={styles.body}>
+    {/* Encabezado compacto con el título y "Volver" en barra blanca, como el resto de la app
+        (antes: encabezado grande con insignia y el mismo título repetido abajo). */}
+    <Header compact subtitle={headerSubtitle ?? title} />
+    <View style={styles.navBar}>
       <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.7} accessibilityRole="button">
         <MaterialCommunityIcons name="arrow-left" size={20} color={THEME.colors.primary} />
         <Text style={styles.backBtnText}>{backLabel}</Text>
       </TouchableOpacity>
-      <Text style={styles.title} accessibilityRole="header">{title}</Text>
+    </View>
+    <View style={styles.body}>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       {children}
     </View>
@@ -279,9 +282,12 @@ export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: THEME.colors.background },
   content: { paddingBottom: 48 },
   body: { padding: 16, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10, alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 8, minHeight: 44 },
+  navBar: {
+    paddingHorizontal: 16, paddingVertical: 10, backgroundColor: THEME.colors.surface,
+    borderBottomWidth: 1, borderBottomColor: THEME.colors.border,
+  },
+  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 32 },
   backBtnText: { fontSize: 14, fontWeight: '700', color: THEME.colors.primary },
-  title: { fontSize: 22, fontWeight: '900', color: THEME.colors.textPrimary, marginBottom: 4 },
   subtitle: { fontSize: 14, color: THEME.colors.textSecondary, marginBottom: 16, lineHeight: 20 },
 
   starsRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
@@ -327,7 +333,7 @@ export const styles = StyleSheet.create({
 
   label: { fontSize: 13, fontWeight: '800', color: THEME.colors.textPrimary },
   muted: { fontSize: 13, color: THEME.colors.textSecondary, lineHeight: 19 },
-  small: { fontSize: 12, color: THEME.colors.textMuted },
+  small: { fontSize: 12, color: THEME.colors.textSecondary },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   fieldError: { fontSize: 12, fontWeight: '600', color: THEME.colors.error, marginTop: 4 },
   textArea: {

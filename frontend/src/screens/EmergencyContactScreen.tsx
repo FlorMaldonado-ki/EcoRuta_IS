@@ -5,11 +5,12 @@
  */
 import React, { useCallback, useState } from 'react';
 import { useLoader } from '../hooks/useLoader';
-import { View, Text, TextInput, Linking, Platform } from 'react-native';
+import { View, Text, TextInput, Linking } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { THEME } from '../constants/theme';
 import { SelectModalField } from '../components/SelectModalField';
-import { Button, Card, EmptyState, ErrorState, LoadingState, Screen, fechaHora, styles as ui } from '../components/trust/ui';
+import { confirmAction } from '../utils/notify';
+import { Button, Card, EmptyState, ErrorState, LoadingState, Screen, styles as ui } from '../components/trust/ui';
 import { getEmergencyContact, saveEmergencyContact } from '../services/trustService';
 import { ApiError } from '../services/apiClient';
 import { errorMessage } from '../services/tripService';
@@ -155,12 +156,22 @@ export const EmergencyContactScreen: React.FC<Props> = ({ onBack }) => {
             <MaterialCommunityIcons name="phone" size={18} color={THEME.colors.textSecondary} />
             <Text style={[ui.label, { fontSize: 16, letterSpacing: 0.5 }]}>{formatoTelefono(contact.phone)}</Text>
           </View>
-          <Text style={[ui.small, { marginTop: 8 }]}>Actualizado el {fechaHora(contact.updatedAt)}</Text>
+          <Text style={[ui.small, { marginTop: 8 }]}>
+            Actualizado el {new Date(contact.updatedAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }).replace('.', '')}
+          </Text>
           <View style={[ui.row, { marginTop: 14, flexWrap: 'wrap' }]}>
             <Button label="Editar" icon="pencil-outline" variant="secondary" small onPress={abrirFormulario} />
-            {Platform.OS !== 'web' ? (
-              <Button label="Llamar" icon="phone-outline" variant="ghost" small onPress={() => Linking.openURL(`tel:${contact.phone}`)} />
-            ) : null}
+            {/* En web también: en el navegador del celular abre la llamada. */}
+            <Button
+              label="Llamar"
+              icon="phone-outline"
+              small
+              onPress={() =>
+                confirmAction(`Llamar a ${contact.name}`, formatoTelefono(contact.phone), 'Llamar', () => {
+                  void Linking.openURL(`tel:${contact.phone}`).catch(() => {});
+                })
+              }
+            />
           </View>
         </Card>
       ) : null}
