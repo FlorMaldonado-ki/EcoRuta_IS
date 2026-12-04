@@ -93,4 +93,24 @@ test('lista de espera y puntos de encuentro', { skip: omitir }, async (t) => {
     assert.equal(r.status, 409);
     assert.equal(r.body.error, 'RESERVA_TRASLAPADA');
   });
+  await t.test('viaje lleno: sale en la búsqueda y el pasajero se anota directo en la lista de espera', async () => {
+    const lleno = await ctx.viaje(conductor.id, veh.id, { minutos: 9000, asientos: 1 });
+    await pool.query(`UPDATE viaje SET asientos_disponibles = 0 WHERE id = $1`, [lleno.id]);
+    const { rows: [f] } = await pool.query(
+      `SELECT CASE sentido WHEN 'hacia_campus' THEN 'to_campus' ELSE 'from_campus' END AS dir,
+              to_char(salida_en AT TIME ZONE 'America/Mexico_City', 'YYYY-MM-DD') AS dia FROM viaje WHERE id = $1`, [lleno.id]);
+    const busqueda = await api.pedir('GET', `/api/viajes?direction=${f.dir}&date=${f.dia}&timeFrom=00:00&timeTo=23:59`, { token: ana.token });
+    assert.equal(busqueda.status, 200);
+    const item = busqueda.body.items.find((v) => v.id === lleno.id);
+    assert.ok(item, 'el viaje lleno aparece en la búsqueda');
+    assert.equal(item.seatsAvailable, 0);
+    assert.equal(typeof item.driver.ratingCount, 'number');
+
+    const espera = await api.pedir('POST', `/api/viajes/${lleno.id}/reservas`, { token: ana.token });
+    assert.equal(espera.status, 201);
+    assert.equal(espera.body.status, 'requested');
+    // El conductor no puede aceptarla mientras no se libere un lugar.
+    const acepta = await api.pedir('PATCH', `/api/reservas/${espera.body.id}`, { token: conductor.token, body: { action: 'accept' } });
+    assert.equal(acepta.status, 409);
+  });
 });

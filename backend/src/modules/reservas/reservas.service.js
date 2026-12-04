@@ -16,7 +16,7 @@ const repo = require('./reservas.repository');
 const viajeNoEncontrado = () => new AppError(404, 'VIAJE_NO_ENCONTRADO', 'No encontramos ese viaje.');
 const reservaNoEncontrada = () => new AppError(404, 'RESERVA_NO_ENCONTRADA', 'No encontramos esa reserva.');
 
-/** RF-15 · POST /api/viajes/:id/reservas { meetingPoint } → 201 con la reserva 'solicitada'. */
+/** RF-15 · POST /api/viajes/:id/reservas { meetingPoint } → 201 con la reserva 'solicitada' (en un viaje lleno, lista de espera). */
 async function solicitar(viajeId, pasajeroId, body = {}) {
   if (!esUuid(viajeId)) throw viajeNoEncontrado();
   const reserva = await withTransaction(async (db) => {
@@ -25,7 +25,8 @@ async function solicitar(viajeId, pasajeroId, body = {}) {
     if (!viaje) throw viajeNoEncontrado();
     if (viaje.conductor_id === pasajeroId) throw new AppError(422, 'RESERVA_PROPIA', 'No puedes reservar tu propio viaje.');
     if (viaje.estado !== 'publicado' || !viaje.es_futuro) throw new AppError(409, 'VIAJE_NO_DISPONIBLE', 'Este viaje ya no está disponible.');
-    if (viaje.asientos_disponibles <= 0) throw new AppError(409, 'SIN_ASIENTOS', 'Ya no quedan lugares en este viaje.');
+    // Viaje lleno: la solicitud queda pendiente como lista de espera; el conductor solo podrá
+    // aceptarla si alguien libera un lugar (el trigger sigue impidiendo sobrevender).
     if (await repo.tieneReservaVigente(db, viajeId, pasajeroId)) {
       throw new AppError(409, 'RESERVA_DUPLICADA', 'Ya tienes una solicitud en este viaje.');
     }

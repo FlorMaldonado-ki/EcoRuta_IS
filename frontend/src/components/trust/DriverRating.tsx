@@ -11,6 +11,8 @@ interface Props {
   /** La API puede mandarlo como número o como texto ("4.80"). */
   rating: number | string | null | undefined;
   size?: 'sm' | 'md';
+  /** Cuántas calificaciones respaldan el promedio (4.8 de 2 no pesa igual que de 40). */
+  count?: number;
 }
 
 export const parseRating = (r: Props['rating']): number | null => {
@@ -19,7 +21,7 @@ export const parseRating = (r: Props['rating']): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
-export const DriverRating: React.FC<Props> = ({ rating, size = 'sm' }) => {
+export const DriverRating: React.FC<Props> = ({ rating, size = 'sm', count }) => {
   const value = parseRating(rating);
   const md = size === 'md';
 
@@ -33,9 +35,17 @@ export const DriverRating: React.FC<Props> = ({ rating, size = 'sm' }) => {
 
   const shown = value.toLocaleString('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return (
-    <View style={styles.row} accessibilityLabel={`Calificación promedio ${shown} de 5`}>
+    <View
+      style={styles.row}
+      accessibilityLabel={`Calificación promedio ${shown} de 5${count ? `, ${count} ${count === 1 ? 'calificación' : 'calificaciones'}` : ''}`}
+    >
       <MaterialCommunityIcons name="star" size={md ? 16 : 14} color={THEME.colors.accent} />
       <Text style={[styles.value, md && styles.textMd]}>{shown}</Text>
+      {count ? (
+        <Text style={[styles.count, md && styles.countMd]}>
+          {md ? ` · ${count} ${count === 1 ? 'calificación' : 'calificaciones'}` : ` (${count})`}
+        </Text>
+      ) : null}
     </View>
   );
 };
@@ -44,6 +54,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 0 },
   value: { fontSize: 13, fontWeight: '700', color: THEME.colors.textPrimary, fontVariant: ['tabular-nums'] },
   textMd: { fontSize: 14 },
+  count: { fontSize: 12, color: THEME.colors.textSecondary, fontVariant: ['tabular-nums'] },
+  countMd: { fontSize: 13 },
   newTag: {
     flexShrink: 0,
     paddingHorizontal: 6,

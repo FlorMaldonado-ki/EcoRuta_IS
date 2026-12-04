@@ -109,6 +109,7 @@ function toViajeDTO(row, { verContacto = false } = {}) {
         affiliation: row.conductor_adscripcion,
         photoUrl: urlFoto(row.conductor_id, row.conductor_foto),
         ...(row.conductor_calificacion !== undefined && { ratingAverage: row.conductor_calificacion }),
+        ...(row.conductor_calificaciones !== undefined && { ratingCount: Number(row.conductor_calificaciones) }),
         ...(verContacto && { phone: row.conductor_telefono ?? null }),
       },
     }),

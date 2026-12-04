@@ -64,6 +64,7 @@ export function toTrip(t: ApiTripDTO, fallbackDriver?: DriverFallback): TripDTO 
           phone: t.driver.phone ?? null,
           photoUrl: t.driver.photoUrl ?? null,
           ratingAverage: t.driver.ratingAverage ?? null,
+          ratingCount: t.driver.ratingCount,
         }
       : fallbackDriver ?? { id: '', fullName: 'Conductor', affiliation: null, photoUrl: null },
     vehicle: t.vehicle

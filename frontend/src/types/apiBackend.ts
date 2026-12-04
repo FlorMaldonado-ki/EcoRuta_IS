@@ -107,6 +107,7 @@ export interface ApiTripDTO {
     affiliation: string;
     photoUrl?: string | null;
     ratingAverage?: number | null;
+    ratingCount?: number;
     phone?: string | null;     // solo conductor o reserva aceptada
   };
   vehicle?: { brand: string; model: string; color: string; plates?: string };  // plates: igual que phone
