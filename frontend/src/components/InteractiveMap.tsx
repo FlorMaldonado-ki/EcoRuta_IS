@@ -85,6 +85,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             font-size: 11px; box-shadow: 0 2px 6px rgba(0,0,0,0.35); border: 2px solid white;
           }
           .marker-origin { background-color: #15803D; }
+          /* Salida y destino con el mismo código de color que las tarjetas: punto verde y punto guinda. */
+          .pt { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+          .person { width: 16px; height: 16px; }
           .marker-dest { background-color: #6B1736; }
           .marker-mp { background-color: #C59B27; color: #1E293B; font-weight: 800; }
           .marker-mp-selected { background-color: #6B1736; color: #fff; border: 3px solid #C59B27;
@@ -134,16 +137,16 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           // Iconos personalizados con estilos institucionales
           const iconOrigin = L.divIcon({
             className: 'custom-div-icon marker-origin',
-            html: 'A',
-            iconSize: [28, 28],
-            iconAnchor: [14, 14]
+            html: '<span class="pt"></span>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
           });
 
           const iconDest = L.divIcon({
             className: 'custom-div-icon marker-dest',
-            html: 'B',
-            iconSize: [28, 28],
-            iconAnchor: [14, 14]
+            html: '<span class="pt"></span>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
           });
 
           const bounds = L.latLngBounds();
@@ -181,7 +184,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
           // Punto propuesto por el pasajero
           if (joinPoint) {
-            const iconJoin = L.divIcon({ className: 'custom-div-icon marker-join', html: '★', iconSize: [32, 32], iconAnchor: [16, 16] });
+            const iconJoin = L.divIcon({ className: 'custom-div-icon marker-join', html: '<svg class="person" viewBox="0 0 24 24" aria-hidden="true"><path fill="#F3E5AB" d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 10c4.4 0 8 1.8 8 4v2H4v-2c0-2.2 3.6-4 8-4z"/></svg>', iconSize: [32, 32], iconAnchor: [16, 16] });
             L.marker([joinPoint.lat, joinPoint.lng], { icon: iconJoin, zIndexOffset: 1000 })
               .addTo(map)
               .bindPopup('<h4>Tu punto de unión</h4>' + esc(joinPoint.name || 'Punto propuesto'));

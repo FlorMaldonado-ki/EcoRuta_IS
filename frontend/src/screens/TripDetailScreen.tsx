@@ -69,7 +69,6 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
   const { requestFinish, finishingId } = useFinishTrip(currentUser, (r) => onTripUpdated(r.trip));
   const { showAlert } = useNotifications();
   const { requestStart, startingId } = useStartTrip((t) => { onTripUpdated(t); onOpenLive?.(t); });
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [joinChoice, setJoinChoice] = useState<JoinChoice | null>(null);
   const [proposedName, setProposedName] = useState('');
@@ -115,8 +114,9 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
 
   // Lista de espera: solicitud pendiente en un viaje que ya se llenó.
   const isWaitlisted = isPending && isFull && !isUnavailable;
-  // ¿Puede elegir dónde unirse? (todavía no tiene solicitud y el viaje está disponible)
-  const canChooseJoin = !isDriver && !isAccepted && !isPending && !isUnavailable && !isExpired && !isFull;
+  // ¿Puede solicitar? (todavía no tiene solicitud y el viaje sigue publicado). Si está lleno,
+  // la solicitud entra a la lista de espera.
+  const canChooseJoin = !isDriver && !isAccepted && !isPending && !isUnavailable && !isExpired;
   const hasDriverPoints = trip.meetingPoints.length > 0;
   const pickingOnMap = canChooseJoin && joinChoice?.kind === 'proposed';
   const proposedReady = joinChoice?.kind === 'proposed' && joinChoice.lat !== null && joinChoice.lng !== null;
@@ -155,31 +155,36 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
   const chosenLabel = (): string | null => {
     if (joinChoice?.kind === 'driver') return trip.meetingPoints.find((p) => p.id === joinChoice.pointId)?.name ?? null;
     if (proposedReady) return proposedName.trim() || 'Punto que marcaste en el mapa';
+    if (!hasDriverPoints && joinChoice === null) return `${trip.origin.text} (salida)`;
     return null;
   };
 
   const handleRequestTrip = async () => {
     setIsSubmitting(true);
     setErrorMessage(null);
-    setSuccessMessage(null);
     try {
       const where = chosenLabel();
       await requestSeat(trip.id, buildJoinRequest());
-      setSuccessMessage(
-        '¡Solicitud enviada con éxito! Permanecerá pendiente hasta que el conductor la acepte o rechace.'
+      showAlert(
+        isFull
+          ? {
+              tone: 'success',
+              title: 'Estás en la lista de espera',
+              message: `Si alguien cancela su lugar te avisaremos y ${trip.driver.fullName} podrá aceptarte.`,
+            }
+          : {
+              tone: 'success',
+              title: 'Solicitud enviada',
+              message: `Avisamos a ${trip.driver.fullName} que te unirás en: ${where}. Te notificaremos en cuanto responda.`,
+            }
       );
-      showAlert({
-        tone: 'success',
-        title: 'Solicitud enviada',
-        message: `Avisamos a ${trip.driver.fullName}${where ? ` que te unirás en: ${where}` : ''}. Te notificaremos en cuanto responda.`,
-      });
       setJoinChoice(null);
       setProposedName('');
       setProposedNote('');
       await refreshTrip();
     } catch (err) {
+      // El error se queda en la barra de solicitar, junto al botón: un solo lugar.
       setErrorMessage(apiErrorMessage(err));
-      showAlert({ tone: 'warning', title: 'No se pudo enviar la solicitud', message: apiErrorMessage(err) });
     } finally {
       setIsSubmitting(false);
     }
@@ -189,10 +194,8 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
     if (!trip.userReservationId) return;
     setIsSubmitting(true);
     setErrorMessage(null);
-    setSuccessMessage(null);
     try {
       const result = await cancelReservation(trip.userReservationId);
-      setSuccessMessage(result.message);
       showAlert({
         tone: 'critical',
         title: result.lateCancellation ? 'Cancelación tardía registrada' : isAccepted ? 'Cancelaste tu lugar' : 'Cancelaste tu solicitud',
@@ -200,7 +203,6 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
       });
       await refreshTrip();
     } catch (err) {
-      setErrorMessage(apiErrorMessage(err));
       showAlert({ tone: 'warning', title: 'No se pudo cancelar', message: apiErrorMessage(err) });
     } finally {
       setIsSubmitting(false);
@@ -222,28 +224,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
   return (
     <View style={styles.flex1}>
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Header subtitle="Detalle del viaje" compact />
-
-      <View style={styles.navBar}>
-        <TouchableOpacity style={styles.backButton} onPress={onBack} activeOpacity={0.7}>
-          <MaterialCommunityIcons name="arrow-left" size={20} color={THEME.colors.primary} />
-          <Text style={styles.backButtonText}>Volver</Text>
-        </TouchableOpacity>
-      </View>
-
-      {successMessage && (
-        <View style={styles.successBanner}>
-          <MaterialCommunityIcons name="check-circle" size={20} color={THEME.colors.success} />
-          <Text style={styles.successBannerText}>{successMessage}</Text>
-        </View>
-      )}
-
-      {errorMessage && (
-        <View style={styles.errorBanner}>
-          <MaterialCommunityIcons name="alert-circle" size={20} color={THEME.colors.error} />
-          <Text style={styles.errorBannerText}>{errorMessage}</Text>
-        </View>
-      )}
+      <Header subtitle="Detalle del viaje" compact onBack={onBack} />
 
       <View style={styles.sectionCard}>
         <View style={styles.driverHeader}>
@@ -257,7 +238,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
               {trip.driver.affiliation || 'Comunidad TecNM Campus Morelia'}
             </Text>
             <View style={styles.trustRow}>
-              <DriverRating rating={trip.driver.ratingAverage} size="md" />
+              <DriverRating rating={trip.driver.ratingAverage} count={trip.driver.ratingCount} size="md" />
               <View style={styles.roleTag}>
                 <Text style={styles.roleTagText}>Conductor verificado</Text>
               </View>
@@ -349,7 +330,15 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
         <View style={styles.seatsContainer}>
           <MaterialCommunityIcons name="seat-passenger" size={20} color={THEME.colors.primary} />
           <Text style={styles.seatsInfoText}>
-            <Text style={styles.seatsNumber}>{trip.seatsAvailable}</Text> lugares disponibles de {trip.seatsTotal} ofrecidos
+            {isFull ? (
+              <>
+                <Text style={styles.seatsNumber}>Lleno</Text> · los {trip.seatsTotal} lugares están ocupados
+              </>
+            ) : (
+              <>
+                <Text style={styles.seatsNumber}>{trip.seatsAvailable}</Text> {trip.seatsAvailable === 1 ? 'lugar disponible' : 'lugares disponibles'} de {trip.seatsTotal} ofrecidos
+              </>
+            )}
           </Text>
         </View>
       </View>
@@ -365,8 +354,10 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
               ? 'Toca el mapa en el lugar de la ruta donde quieres que el conductor te recoja.'
               : hasDriverPoints
                 ? 'Toca un punto numerado en el mapa o en la lista para elegir dónde te unirás.'
-                : 'A es la salida y B el destino. Si no eliges otro punto, te unes en la salida.'
-            : 'Los números son los puntos de encuentro del conductor. Puedes ampliar o mover el mapa.'}
+                : 'El punto verde es la salida y el guinda el destino. Si no eliges otro punto, te unes en la salida.'
+            : hasDriverPoints
+              ? 'Los números son los puntos de encuentro del conductor. Puedes ampliar o mover el mapa.'
+              : 'El punto verde es la salida y el guinda el destino.'}
         </Text>
 
         <InteractiveMap
@@ -408,7 +399,13 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
                 <Row
                   key={mp.id || index}
                   style={[styles.choiceItem, selected && styles.choiceItemActive]}
-                  {...(canChooseJoin && { onPress: () => selectDriverPoint(mp.id), activeOpacity: 0.85 })}
+                  {...(canChooseJoin && {
+                    onPress: () => selectDriverPoint(mp.id),
+                    activeOpacity: 0.85,
+                    accessibilityRole: 'radio' as const,
+                    accessibilityState: { checked: selected },
+                    accessibilityLabel: `${mp.name}${mp.description ? `, ${mp.description}` : ''}`,
+                  })}
                 >
                   <View style={[styles.mpBadge, selected && styles.mpBadgeActive]}>
                     <Text style={[styles.mpBadgeText, selected && styles.mpBadgeTextActive]}>{mp.order || index + 1}</Text>
@@ -465,9 +462,16 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
                 setJoinChoice(joinChoice?.kind === 'proposed' ? joinChoice : { kind: 'proposed', lat: null, lng: null })
               }
               activeOpacity={0.85}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: joinChoice?.kind === 'proposed' }}
+              accessibilityLabel="Otro punto de la ruta, márcalo en el mapa"
             >
               <View style={[styles.mpBadge, styles.mpBadgeStar, joinChoice?.kind === 'proposed' && styles.mpBadgeActive]}>
-                <Text style={[styles.mpBadgeText, joinChoice?.kind === 'proposed' && styles.mpBadgeTextActive]}>★</Text>
+                <MaterialCommunityIcons
+                  name="map-marker-account"
+                  size={16}
+                  color={joinChoice?.kind === 'proposed' ? THEME.colors.textInverse : THEME.colors.primary}
+                />
               </View>
               <View style={styles.mpContent}>
                 <Text style={styles.mpName}>Otro punto de la ruta</Text>
@@ -491,7 +495,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
                   />
                   <Text style={[styles.pickHintText, proposedReady && { color: THEME.colors.success }]}>
                     {proposedReady
-                      ? 'Punto marcado (★ en el mapa). Toca otro lugar si quieres cambiarlo.'
+                      ? 'Punto marcado en el mapa. Toca otro lugar si quieres cambiarlo.'
                       : 'Toca el mapa de arriba en el lugar donde te unirás.'}
                   </Text>
                 </View>
@@ -522,7 +526,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
           <View style={styles.notesBox}>
             <MaterialCommunityIcons name="information-outline" size={18} color={THEME.colors.accentDark} />
             <View style={styles.notesContent}>
-              <Text style={styles.notesTitle}>Indicaciones adicionales del conductor:</Text>
+              <Text style={styles.notesTitle}>Indicaciones del conductor</Text>
               <Text style={styles.notesText}>{trip.notes}</Text>
             </View>
           </View>
@@ -653,8 +657,8 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
                 <View style={styles.pendingTextBox}>
                   <Text style={styles.waitlistTitle}>Estás en lista de espera</Text>
                   <Text style={styles.pendingSubtitle}>
-                    El viaje se llenó antes de que el conductor respondiera. Si alguien cancela te avisaremos y el
-                    conductor podrá aceptarte. Mientras, puedes solicitar otro viaje a la misma hora.
+                    El viaje está lleno. Si alguien cancela te avisaremos y el conductor podrá aceptarte. Mientras,
+                    puedes solicitar otro viaje a la misma hora.
                   </Text>
                 </View>
               </View>
@@ -706,9 +710,10 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
           </View>
         ) : isFull ? (
           <View style={styles.noticeBox}>
-            <MaterialCommunityIcons name="car-off" size={22} color={THEME.colors.error} />
+            <MaterialCommunityIcons name="account-clock-outline" size={22} color={THEME.colors.primary} />
             <Text style={styles.noticeText}>
-              Este viaje ya no tiene lugares. Regresa a la búsqueda para ver otros a una hora cercana.
+              Este viaje está lleno. Puedes anotarte en la lista de espera: si alguien cancela, te avisamos y el
+              conductor podrá aceptarte. Tu lista de espera no te impide pedir otro viaje.
             </Text>
           </View>
         ) : null}
@@ -733,13 +738,14 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
           </Text>
         ) : chosenLabel() ? (
           <Text style={styles.joinChosen} numberOfLines={1}>
-            Te unirás en: {chosenLabel()}
+            <Text style={styles.joinChosenLabel}>Te unes en: </Text>
+            {chosenLabel()}
           </Text>
         ) : null}
         <View style={styles.requestBarRow}>
           <View style={styles.requestBarSummary}>
             <Text style={styles.requestBarTime}>{timeFormatted}</Text>
-            <Text style={styles.requestBarSeats}>{seatsText}</Text>
+            <Text style={[styles.requestBarSeats, isFull && styles.requestBarFull]}>{isFull ? 'Lleno' : seatsText}</Text>
           </View>
           <TouchableOpacity
             style={[styles.requestButton, styles.requestBarButton, (isSubmitting || !joinReady) && styles.requestButtonDisabled]}
@@ -747,15 +753,15 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
             disabled={isSubmitting || !joinReady}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel={`Solicitar viaje de las ${timeFormatted}`}
+            accessibilityLabel={isFull ? `Anotarme en la lista de espera del viaje de las ${timeFormatted}` : `Solicitar viaje de las ${timeFormatted}`}
             accessibilityState={{ disabled: isSubmitting || !joinReady, busy: isSubmitting }}
           >
             {isSubmitting ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
               <>
-                <MaterialCommunityIcons name="car-seat" size={22} color="#FFFFFF" />
-                <Text style={styles.requestButtonText}>Solicitar viaje</Text>
+                <MaterialCommunityIcons name={isFull ? 'account-clock' : 'car-seat'} size={22} color="#FFFFFF" />
+                <Text style={styles.requestButtonText}>{isFull ? 'Anotarme en espera' : 'Solicitar viaje'}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -870,8 +876,11 @@ const styles = StyleSheet.create({
   joinChosen: {
     fontSize: 13,
     color: THEME.colors.primary,
+    fontWeight: '700',
+  },
+  joinChosenLabel: {
+    color: THEME.colors.textSecondary,
     fontWeight: '600',
-    textAlign: 'center',
   },
   waitlistNotice: {
     flexDirection: 'row',
@@ -894,59 +903,6 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingBottom: 40,
-  },
-  navBar: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: THEME.colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.colors.border,
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  backButtonText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: THEME.colors.primary,
-  },
-  successBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: THEME.colors.successBg,
-    borderColor: THEME.colors.successBorder,
-    borderWidth: 1,
-    padding: 14,
-    marginHorizontal: 16,
-    marginTop: 12,
-    borderRadius: THEME.borderRadius.md,
-  },
-  successBannerText: {
-    flex: 1,
-    color: THEME.colors.success,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: THEME.colors.errorBg,
-    borderColor: THEME.colors.errorBorder,
-    borderWidth: 1,
-    padding: 14,
-    marginHorizontal: 16,
-    marginTop: 12,
-    borderRadius: THEME.borderRadius.md,
-  },
-  errorBannerText: {
-    flex: 1,
-    color: THEME.colors.error,
-    fontSize: 13,
-    fontWeight: '600',
   },
   sectionCard: {
     backgroundColor: THEME.colors.surface,
@@ -1245,9 +1201,9 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 12,
     padding: 12,
-    backgroundColor: '#FEF9C3',
+    backgroundColor: THEME.colors.warningBg,
     borderRadius: THEME.borderRadius.md,
-    borderColor: '#FDE047',
+    borderColor: THEME.colors.warningBorder,
     borderWidth: 1,
   },
   notesContent: {
@@ -1256,11 +1212,11 @@ const styles = StyleSheet.create({
   notesTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#854D0E',
+    color: THEME.colors.textPrimary,
   },
   notesText: {
-    fontSize: 12,
-    color: '#713F12',
+    fontSize: 13,
+    color: THEME.colors.textPrimary,
     marginTop: 2,
     lineHeight: 18,
   },
@@ -1305,6 +1261,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: THEME.colors.success,
     fontWeight: '600',
+  },
+  requestBarFull: {
+    color: THEME.colors.textSecondary,
   },
   requestBarButton: {
     flex: 1,

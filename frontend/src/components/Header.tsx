@@ -16,6 +16,8 @@ interface HeaderProps {
    * pantalla (`subtitle`). Conserva el guinda, las esquinas curvas y la línea dorada.
    */
   compact?: boolean;
+  /** Solo en compacto: flecha de regreso en lugar del emblema (un solo renglón, sin barra "Volver" aparte). */
+  onBack?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -25,14 +27,28 @@ export const Header: React.FC<HeaderProps> = ({
   showCampusBadge = true,
   children,
   compact = false,
+  onBack,
 }) => {
   if (compact) {
     return (
       <View style={[styles.container, styles.containerCompact]}>
         <View style={styles.compactRow}>
-          <View style={styles.compactEmblem} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <MaterialCommunityIcons name="car-multiple" size={18} color={THEME.colors.accent} />
-          </View>
+          {onBack ? (
+            <TouchableOpacity
+              style={styles.compactBack}
+              onPress={onBack}
+              hitSlop={6}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Volver"
+            >
+              <MaterialCommunityIcons name="arrow-left" size={22} color={THEME.colors.textInverse} />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.compactEmblem} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <MaterialCommunityIcons name="car-multiple" size={18} color={THEME.colors.accent} />
+            </View>
+          )}
           <Text style={styles.compactTitle} numberOfLines={1} accessibilityRole="header">
             {subtitle}
           </Text>
@@ -114,6 +130,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     minHeight: 36,
+  },
+  // 38 px visibles + hitSlop 6 = 50 px de objetivo táctil.
+  compactBack: {
+    width: 38,
+    height: 38,
+    marginLeft: -6,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   compactEmblem: {
     width: 32,

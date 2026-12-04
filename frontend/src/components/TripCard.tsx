@@ -11,9 +11,17 @@ import { DriverAvatar } from './DriverAvatar';
 interface TripCardProps {
   trip: TripDTO;
   onPress: () => void;
+  /** En la búsqueda la fecha va en el encabezado del día: la tarjeta solo muestra la hora. */
+  showDate?: boolean;
+  /** Desde dónde se midió `distanceFromYouKm` (cambia el texto: "de ti" o "de tu ruta"). */
+  proximityFrom?: 'ruta' | 'gps' | 'zona';
 }
 
-export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
+/** 0.9 → "900 m"; 3.4 → "3.4 km". */
+const shortDistance = (km: number) =>
+  km < 1 ? `${Math.max(100, Math.round((km * 1000) / 100) * 100)} m` : `${km.toLocaleString('es-MX', { maximumFractionDigits: 1 })} km`;
+
+export const TripCard: React.FC<TripCardProps> = ({ trip, onPress, showDate = true, proximityFrom }) => {
   const depDate = new Date(trip.departureAt);
   const timeFormatted = formatTime(depDate);
 
@@ -29,13 +37,13 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
       onPress={onPress}
       activeOpacity={0.8}
       accessibilityRole="button"
-      accessibilityLabel={`Viaje de ${trip.driver.fullName}, ${dateFormatted} a las ${timeFormatted}, ${trip.origin.text} a ${trip.destination.text}, ${isFull ? 'lleno' : `${trip.seatsAvailable} ${trip.seatsAvailable === 1 ? 'lugar' : 'lugares'}`}`}
+      accessibilityLabel={`Viaje de ${trip.driver.fullName}, ${dateFormatted} a las ${timeFormatted}, ${trip.origin.text} a ${trip.destination.text}, ${isFull ? 'lleno, puedes anotarte en lista de espera' : `${trip.seatsAvailable} ${trip.seatsAvailable === 1 ? 'lugar' : 'lugares'}`}${trip.distanceFromYouKm !== undefined ? `, a ${shortDistance(trip.distanceFromYouKm)}` : ''}`}
       accessibilityHint="Abre el detalle del viaje"
     >
       <View style={styles.topRow}>
         <View style={styles.timeTag}>
           <MaterialCommunityIcons name="clock-outline" size={15} color={THEME.colors.primary} />
-          <Text style={styles.timeText}>{dateFormatted} · {timeFormatted}</Text>
+          <Text style={styles.timeText}>{showDate ? `${dateFormatted} · ${timeFormatted}` : timeFormatted}</Text>
         </View>
 
         <View style={[styles.seatsBadge, isFull ? styles.seatsBadgeFull : styles.seatsBadgeAvailable]}>
@@ -45,7 +53,7 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
             color={isFull ? THEME.colors.textSecondary : THEME.colors.success}
           />
           <Text style={[styles.seatsText, isFull ? styles.seatsTextFull : styles.seatsTextAvailable]}>
-            {isFull ? 'Lleno' : `${trip.seatsAvailable} ${trip.seatsAvailable === 1 ? 'lugar' : 'lugares'}`}
+            {isFull ? 'Lleno · lista de espera' : `${trip.seatsAvailable} ${trip.seatsAvailable === 1 ? 'lugar' : 'lugares'}`}
           </Text>
         </View>
       </View>
@@ -57,25 +65,29 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
           <View style={styles.destDot} />
         </View>
 
+        {/* Los puntos de color ya dicen qué es salida y qué es destino: sin etiquetas en mayúsculas. */}
         <View style={styles.routeDetails}>
-          <View style={styles.placeItem}>
-            <Text style={styles.placeLabel}>Origen</Text>
-            <Text style={styles.placeText} numberOfLines={2}>
-              {trip.origin.text}
-            </Text>
-          </View>
-
-          <View style={styles.placeItem}>
-            <Text style={styles.placeLabel}>Destino</Text>
-            <Text style={[styles.placeText, styles.destText]} numberOfLines={1}>
-              {trip.destination.text}
-            </Text>
-          </View>
+          <Text style={styles.placeText} numberOfLines={2}>
+            {trip.origin.text}
+          </Text>
+          <Text style={[styles.placeText, styles.destText]} numberOfLines={1}>
+            {trip.destination.text}
+          </Text>
         </View>
       </View>
 
       <View style={styles.estimateRow}>
-        <MaterialCommunityIcons name="map-marker-path" size={13} color={THEME.colors.textSecondary} />
+        {trip.distanceFromYouKm !== undefined && (
+          <>
+            <MaterialCommunityIcons name="map-marker-radius-outline" size={14} color={THEME.colors.accentDark} />
+            <Text style={styles.proximityText}>
+              {trip.direction === 'from_campus' ? 'Te deja a ' : 'Sale a '}
+              {shortDistance(trip.distanceFromYouKm)}
+              {proximityFrom === 'gps' ? ' de ti' : proximityFrom === 'ruta' ? ' de tu ruta' : ''}
+            </Text>
+            <Text style={styles.estimateText}> · </Text>
+          </>
+        )}
         <Text style={styles.estimateText}>
           {formatTripEstimate(trip)}
           {trip.distanceSource === 'haversine' ? ' (aprox.)' : ''}
@@ -95,11 +107,11 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
                 {trip.driver.fullName}
               </Text>
               <MaterialCommunityIcons name="shield-check" size={14} color={THEME.colors.primary} />
-              {!narrow && <DriverRating rating={trip.driver.ratingAverage} />}
+              {!narrow && <DriverRating rating={trip.driver.ratingAverage} count={trip.driver.ratingCount} />}
             </View>
             {narrow && (
               <View style={styles.ratingLine}>
-                <DriverRating rating={trip.driver.ratingAverage} />
+                <DriverRating rating={trip.driver.ratingAverage} count={trip.driver.ratingCount} />
               </View>
             )}
 
@@ -144,13 +156,6 @@ export const TripCard: React.FC<TripCardProps> = ({ trip, onPress }) => {
           </View>
         )}
       </View>
-
-      {trip.distanceFromYouKm !== undefined && (
-        <View style={styles.proximityRow}>
-          <MaterialCommunityIcons name="map-marker-distance" size={12} color={THEME.colors.accentDark} />
-          <Text style={styles.proximityText}>A {trip.distanceFromYouKm} km de tu búsqueda</Text>
-        </View>
-      )}
 
     </TouchableOpacity>
   );
@@ -252,19 +257,10 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 8,
     justifyContent: 'space-between',
-    gap: 6,
-  },
-  placeItem: {
-    justifyContent: 'center',
-  },
-  placeLabel: {
-    fontSize: 10,
-    color: THEME.colors.textSecondary,
-    textTransform: 'uppercase',
-    fontWeight: '600',
+    gap: 8,
   },
   placeText: {
-    fontSize: 13,
+    fontSize: 14,
     color: THEME.colors.textPrimary,
     fontWeight: '600',
   },
@@ -340,28 +336,21 @@ const styles = StyleSheet.create({
   textRejected: { color: THEME.colors.error },
   estimateRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 4,
-    marginTop: 8,
+    marginTop: 10,
   },
   estimateText: {
     fontSize: 12,
     color: THEME.colors.textSecondary,
     fontWeight: '600',
   },
-  proximityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 6,
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-  },
+  // Guinda y no dorado: el dorado oscuro no llega a 4.5:1 en texto de 12 px.
   proximityText: {
-    fontSize: 11,
-    color: THEME.colors.accentDark,
-    fontWeight: '600',
+    fontSize: 12,
+    color: THEME.colors.primary,
+    fontWeight: '700',
   },
 });
 

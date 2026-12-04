@@ -172,6 +172,7 @@ export interface TripDTO {
     photoUrl?: string | null;   // Foto obligatoria desde la cámara
     phone?: string | null;      // Solo conductor o reserva aceptada
     ratingAverage?: number | null; // promedio de calificaciones (RF-27)
+    ratingCount?: number;          // cuántas calificaciones respaldan el promedio
   };
   vehicle: {
     brand: string;
