@@ -369,13 +369,14 @@ export const DriverTestRouteScreen: React.FC<DriverTestRouteScreenProps> = ({
               <MaterialCommunityIcons name="check" size={40} color={THEME.colors.textInverse} />
             </View>
 
-            <Text style={styles.successTitle}>¡Ruta Configurada!</Text>
+            <Text style={styles.successTitle}>¡Ruta configurada!</Text>
             <Text style={styles.successMessage}>
-              Tus puntos de encuentro han sido guardados exitosamente. Ahora tu perfil de conductor cuenta con una ruta activa lista para publicar viajes compartidos.
+              Guardamos tus puntos de encuentro. Ya puedes publicar viajes con esta ruta.
             </Text>
 
             <TouchableOpacity
-              style={styles.modalConfirmBtn}
+              style={styles.successBtn}
+              accessibilityRole="button"
               onPress={() => {
                 setShowSuccessModal(false);
                 onSuccessFinished();
@@ -675,6 +676,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: THEME.colors.textInverse,
+  },
+  // Botón de ancho completo: sin `flex` (en una columna lo aplastaba a ~30 px en web).
+  successBtn: {
+    alignSelf: 'stretch',
+    minHeight: 52,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: THEME.borderRadius.md,
+    backgroundColor: THEME.colors.primary,
   },
   successIconCircle: {
     width: 68,

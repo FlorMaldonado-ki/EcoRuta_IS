@@ -31,6 +31,13 @@
           "isIosBackgroundLocationEnabled": false,
           "isAndroidBackgroundLocationEnabled": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "EcoRuta Escolar usa tu galería solo para elegir tu foto de perfil.",
+          "cameraPermission": false
+        }
       ]
     ]
   }

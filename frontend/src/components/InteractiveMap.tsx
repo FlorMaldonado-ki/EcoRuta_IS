@@ -127,7 +127,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           const map = L.map('map', { zoomControl: true }).setView([origin.lat, origin.lng], 13);
 
           L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap | EcoRuta Escolar',
+            attribution: '© OpenStreetMap',
             maxZoom: 19
           }).addTo(map);
 

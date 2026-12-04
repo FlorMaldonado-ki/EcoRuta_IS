@@ -39,9 +39,8 @@ export const Header: React.FC<HeaderProps> = ({
           {rightElement}
         </View>
         {children}
-        <View style={styles.decorativeStripe}>
-          <View style={styles.goldLine} />
-        </View>
+        {/* Compacto: línea dorada sólida a todo lo ancho (al 40 % parecía barra de progreso). */}
+        <View style={styles.goldLineFull} />
       </View>
     );
   }
@@ -209,6 +208,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
     borderRadius: 2,
     overflow: 'hidden',
+  },
+  goldLineFull: {
+    marginTop: 12,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: THEME.colors.accent,
   },
   goldLine: {
     width: '40%',
