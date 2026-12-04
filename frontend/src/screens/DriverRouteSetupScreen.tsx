@@ -51,10 +51,12 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
     CAMPUS_REFERENCE_POINTS.find((c) => c.key === selectedCampusKey) ||
     CAMPUS_REFERENCE_POINTS[0];
 
-  const campusOptions = CAMPUS_REFERENCE_POINTS.map((c) => c.name);
+  // "Campus 1 (Central - Av. Tecnológico)" → "Campus 1 · Central": la dirección ya va abajo.
+  const shortCampus = (name: string) => name.replace(/\s*\(([^)-]+?)(\s+-[^)]*)?\)$/, ' · $1');
+  const campusOptions = CAMPUS_REFERENCE_POINTS.map((c) => shortCampus(c.name));
 
-  const handleSelectCampusByName = (name: string) => {
-    const found = CAMPUS_REFERENCE_POINTS.find((c) => c.name === name);
+  const handleSelectCampusByName = (label: string) => {
+    const found = CAMPUS_REFERENCE_POINTS.find((c) => shortCampus(c.name) === label);
     if (found) setSelectedCampusKey(found.key);
   };
 
@@ -93,7 +95,7 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
     const puntos = mismoTrayecto ? existingRoute!.meetingPoints : [];
 
     const newRoute: DriverRoute = {
-      id: existingRoute?.id || `route-${Date.now()}`,
+      id: existingRoute?.id || `route-${currentUser.id}`, // una ruta por conductor (la API usa su id)
       driverId: currentUser.id,
       direction,
       campusPoint: selectedCampusKey as any,
@@ -113,23 +115,16 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Header compact subtitle="Ruta habitual" />
 
-      <View style={styles.body}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.8}>
+      <View style={styles.navBar}>
+        <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.8} accessibilityRole="button">
           <MaterialCommunityIcons name="arrow-left" size={20} color={THEME.colors.primary} />
           <Text style={styles.backBtnText}>Volver</Text>
         </TouchableOpacity>
+        <Text style={styles.stepText}>Paso 1 de 2</Text>
+      </View>
 
-        <View style={styles.infoCard}>
-          <View style={styles.iconCircle}>
-            <MaterialCommunityIcons name="map-marker-distance" size={26} color={THEME.colors.primary} />
-          </View>
-          <View style={styles.infoTextContainer}>
-            <Text style={styles.infoTitle}>Ruta habitual del conductor</Text>
-            <Text style={styles.infoDescription}>
-              Define tu trayecto base hacia o desde el instituto. En el siguiente paso podrás tocar directamente el mapa interactivo para marcar tus puntos de encuentro.
-            </Text>
-          </View>
-        </View>
+      <View style={styles.body}>
+        <Text style={styles.introText}>Define tu trayecto. Después marcarás tus puntos de encuentro en el mapa.</Text>
 
         {errorMsg && (
           <View style={styles.errorBox}>
@@ -151,11 +146,13 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
               ]}
               onPress={() => setDirection('to_campus')}
               activeOpacity={0.8}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: direction === 'to_campus' }}
             >
               <MaterialCommunityIcons
                 name="school"
                 size={24}
-                color={direction === 'to_campus' ? THEME.colors.primary : THEME.colors.textMuted}
+                color={direction === 'to_campus' ? THEME.colors.primary : THEME.colors.textSecondary}
               />
               <Text
                 style={[
@@ -175,11 +172,13 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
               ]}
               onPress={() => setDirection('from_campus')}
               activeOpacity={0.8}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: direction === 'from_campus' }}
             >
               <MaterialCommunityIcons
                 name="home"
                 size={24}
-                color={direction === 'from_campus' ? THEME.colors.primary : THEME.colors.textMuted}
+                color={direction === 'from_campus' ? THEME.colors.primary : THEME.colors.textSecondary}
               />
               <Text
                 style={[
@@ -201,7 +200,7 @@ export const DriverRouteSetupScreen: React.FC<DriverRouteSetupScreenProps> = ({
 
           <SelectModalField
             label="Campus de referencia"
-            value={currentCampus.name}
+            value={shortCampus(currentCampus.name)}
             options={campusOptions}
             onSelect={handleSelectCampusByName}
             iconName="office-building-marker"
@@ -279,55 +278,24 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  backBtn: {
+  // Misma barra blanca de "Volver" que Mi vehículo y Buscar, con el paso a la derecha.
+  navBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 14,
-    alignSelf: 'flex-start',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: THEME.colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.border,
   },
+  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  stepText: { fontSize: 13, fontWeight: '600', color: THEME.colors.textSecondary },
+  introText: { fontSize: 14, color: THEME.colors.textSecondary, lineHeight: 20, marginBottom: 14 },
   backBtnText: {
     fontSize: 14,
     fontWeight: '700',
     color: THEME.colors.primary,
-  },
-  infoCard: {
-    flexDirection: 'row',
-    backgroundColor: THEME.colors.surface,
-    padding: 16,
-    borderRadius: THEME.borderRadius.lg,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    alignItems: 'center',
-    gap: 14,
-    marginBottom: 16,
-    ...THEME.shadows.card,
-  },
-  iconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: THEME.colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(197, 155, 39, 0.4)',
-  },
-  infoTextContainer: {
-    flex: 1,
-  },
-  infoTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: THEME.colors.textPrimary,
-  },
-  infoDescription: {
-    fontSize: 12,
-    color: THEME.colors.textSecondary,
-    marginTop: 3,
-    lineHeight: 17,
   },
   errorBox: {
     flexDirection: 'row',
@@ -372,7 +340,7 @@ const styles = StyleSheet.create({
   },
   directionOption: {
     flex: 1,
-    backgroundColor: THEME.colors.surfaceAlt,
+    backgroundColor: THEME.colors.surface,
     borderWidth: 1.5,
     borderColor: THEME.colors.border,
     borderRadius: THEME.borderRadius.md,
@@ -385,16 +353,16 @@ const styles = StyleSheet.create({
   },
   directionOptionTitle: {
     fontSize: 14,
-    fontWeight: '800',
-    color: THEME.colors.textSecondary,
+    fontWeight: '700',
+    color: THEME.colors.textPrimary,
     marginTop: 8,
   },
   directionOptionTitleSelected: {
     color: THEME.colors.primary,
   },
   directionOptionDesc: {
-    fontSize: 11,
-    color: THEME.colors.textMuted,
+    fontSize: 12,
+    color: THEME.colors.textSecondary,
     marginTop: 2,
   },
   campusDetailsBox: {

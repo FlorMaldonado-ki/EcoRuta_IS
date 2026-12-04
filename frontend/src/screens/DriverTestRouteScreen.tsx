@@ -155,11 +155,15 @@ export const DriverTestRouteScreen: React.FC<DriverTestRouteScreenProps> = ({
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <Header compact subtitle="Puntos de encuentro" />
 
-      <View style={styles.body}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.8}>
+      <View style={styles.navBar}>
+        <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.8} accessibilityRole="button">
           <MaterialCommunityIcons name="arrow-left" size={20} color={THEME.colors.primary} />
           <Text style={styles.backBtnText}>Volver</Text>
         </TouchableOpacity>
+        <Text style={styles.stepText}>Paso 2 de 2</Text>
+      </View>
+
+      <View style={styles.body}>
 
         {/* Resumen de trayecto */}
         <View style={styles.routeHeaderCard}>
@@ -172,14 +176,14 @@ export const DriverTestRouteScreen: React.FC<DriverTestRouteScreenProps> = ({
           <View style={styles.pointsSummaryRow}>
             <View style={styles.summaryItem}>
               <Text style={styles.summaryLabel}>Origen (A)</Text>
-              <Text style={styles.summaryValue} numberOfLines={2}>
+              <Text style={styles.summaryValue} numberOfLines={3}>
                 {currentRoute.origin.text}
               </Text>
             </View>
             <MaterialCommunityIcons name="arrow-right-bold" size={18} color={THEME.colors.accent} />
             <View style={styles.summaryItem}>
               <Text style={styles.summaryLabel}>Destino (B)</Text>
-              <Text style={styles.summaryValue} numberOfLines={2}>
+              <Text style={styles.summaryValue} numberOfLines={3}>
                 {currentRoute.destination.text}
               </Text>
             </View>
@@ -413,15 +417,19 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  backBtn: {
+  // Misma barra blanca de "Volver" que Mi vehículo y Buscar, con el paso a la derecha.
+  navBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 14,
-    alignSelf: 'flex-start',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: THEME.colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.border,
   },
+  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  stepText: { fontSize: 13, fontWeight: '600', color: THEME.colors.textSecondary },
   backBtnText: {
     fontSize: 14,
     fontWeight: '700',
