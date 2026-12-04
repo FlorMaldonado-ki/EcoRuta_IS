@@ -43,7 +43,9 @@ import {
   STAGES,
   type LocationReading,
   type TrackingDTO,
+  type TrackingManeuver,
 } from '../services/trackingService';
+import { confirmAction } from '../utils/notify';
 import { formatKm } from '../utils/format';
 import type { TripDTO, UserDTO } from '../types/api';
 
@@ -60,11 +62,41 @@ interface LiveTripScreenProps {
 type GpsState = 'starting' | 'sharing' | 'denied' | 'disabled' | 'error';
 type Ended = null | 'finished' | 'cancelled';
 
-/** Abre la parada en la app de mapas del teléfono (Google Maps; en iPhone ofrece abrirla en la app). */
+/**
+ * Abre la parada en Google Maps. Avisa antes: fuera de EcoRuta el teléfono deja de
+ * mandar la ubicación (no hay segundo plano todavía) y los pasajeros dejan de verte.
+ */
 function openDirections(lat: number, lng: number) {
   const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
-  void Linking.openURL(url).catch(() => {});
+  confirmAction(
+    'Abrir en Google Maps',
+    'Mientras estés fuera de EcoRuta, tus pasajeros no verán tu ubicación. Las indicaciones paso a paso ya aparecen arriba del mapa.',
+    'Abrir de todos modos',
+    () => void Linking.openURL(url).catch(() => {}),
+  );
 }
+
+/** Ícono de la flecha según la maniobra de OSRM. */
+function maneuverIcon(m: TrackingManeuver): keyof typeof MaterialCommunityIcons.glyphMap {
+  if (m.type === 'arrive') return 'flag-checkered';
+  if (m.type === 'waypoint') return 'map-marker-account';
+  if (m.type.includes('roundabout') || m.type.includes('rotary')) return m.modifier?.includes('left') ? 'rotate-left' : 'rotate-right';
+  if (m.type === 'merge') return 'call-merge';
+  if (m.type === 'fork') return 'call-split';
+  switch (m.modifier) {
+    case 'uturn': return 'arrow-u-left-top';
+    case 'sharp right': return 'arrow-right-bottom';
+    case 'sharp left': return 'arrow-left-bottom';
+    case 'right': return 'arrow-right-top';
+    case 'left': return 'arrow-left-top';
+    case 'slight right': return 'arrow-top-right';
+    case 'slight left': return 'arrow-top-left';
+    default: return 'arrow-up';
+  }
+}
+
+/** 180 → "180 m"; 1250 → "1.3 km". */
+const maneuverDistance = (m: number) => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
 
 const POLL_MS = 3000;
 const SEND_MIN_MS = 2500;
@@ -362,7 +394,23 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
 
       {/* Mapa */}
       <View style={styles.mapWrap}>
-        <LiveTripMap tracking={tracking} bottomInset={sheetHeight - 10} topInset={isDriver ? 44 : 0} />
+        <LiveTripMap tracking={tracking} bottomInset={sheetHeight - 10} topInset={isDriver ? 96 : 0} />
+
+        {/* Indicaciones paso a paso: arriba del mapa, como en una app de navegación. */}
+        {isDriver && tracking?.nextManeuver ? (
+          <View
+            style={[styles.maneuver, { top: 10 + (gps !== 'sharing' || simulating ? 44 : 0) }]}
+            accessibilityRole="text"
+            accessibilityLiveRegion="polite"
+            accessibilityLabel={`En ${maneuverDistance(tracking.nextManeuver.distanceM)}, ${tracking.nextManeuver.text}`}
+          >
+            <MaterialCommunityIcons name={maneuverIcon(tracking.nextManeuver)} size={34} color={THEME.colors.textInverse} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.maneuverDist}>{maneuverDistance(tracking.nextManeuver.distanceM)}</Text>
+              <Text style={styles.maneuverText} numberOfLines={2}>{tracking.nextManeuver.text}</Text>
+            </View>
+          </View>
+        ) : null}
 
         {/* "En vivo" ya está en la píldora; la barra solo aparece si hay algo que atender o en la demo. */}
         {isDriver && (gps !== 'sharing' || simulating) ? (
@@ -426,10 +474,10 @@ export const LiveTripScreen: React.FC<LiveTripScreenProps> = ({ trip: initialTri
                   style={styles.navBtn}
                   onPress={() => openDirections(tracking.nextStop!.lat, tracking.nextStop!.lng)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Cómo llegar a ${tracking.nextStop.name} en tu app de mapas`}
+                  accessibilityLabel={`Abrir ${tracking.nextStop.name} en Google Maps`}
                 >
-                  <MaterialCommunityIcons name="navigation-variant" size={20} color={THEME.colors.primary} />
-                  <Text style={styles.navBtnText}>Cómo llegar</Text>
+                  <MaterialCommunityIcons name="google-maps" size={20} color={THEME.colors.primary} />
+                  <Text style={styles.navBtnText}>Abrir en{'\n'}Maps</Text>
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -589,7 +637,14 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', gap: 2, minWidth: 64, minHeight: 52, paddingHorizontal: 8,
     borderRadius: THEME.borderRadius.md, borderWidth: 1, borderColor: THEME.colors.primary,
   },
-  navBtnText: { fontSize: 12, fontWeight: '700', color: THEME.colors.primary },
+  navBtnText: { fontSize: 12, fontWeight: '700', color: THEME.colors.primary, textAlign: 'center' },
+  maneuver: {
+    position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: THEME.colors.primary, borderRadius: THEME.borderRadius.lg, paddingVertical: 12, paddingHorizontal: 14,
+    shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 8,
+  },
+  maneuverDist: { color: THEME.colors.accentLight, fontSize: 20, fontWeight: '700' },
+  maneuverText: { color: THEME.colors.textInverse, fontSize: 15, fontWeight: '600', lineHeight: 20 },
   primaryBtn: {
     backgroundColor: THEME.colors.primary, borderRadius: THEME.borderRadius.lg, paddingVertical: 14,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,

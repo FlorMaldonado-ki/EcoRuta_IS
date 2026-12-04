@@ -35,6 +35,18 @@ interface PublishTripScreenProps {
   onSuccessEdited?: (trip: TripDTO) => void;
 }
 
+/** La misma ruta en sentido contrario (solo para este viaje). */
+function invertirRuta(r: DriverRoute): DriverRoute {
+  const puntos = [...(r.meetingPoints || [])].sort((a, b) => b.order - a.order).map((p, i) => ({ ...p, order: i + 1 }));
+  return {
+    ...r,
+    direction: r.direction === 'to_campus' ? 'from_campus' : 'to_campus',
+    origin: r.destination,
+    destination: r.origin,
+    meetingPoints: puntos,
+  };
+}
+
 const horaHHMM = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** El viaje que se edita, en la forma de ruta que usa el formulario. */
@@ -67,15 +79,22 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
   const savedRoute = getDriverRoute();
   // En edición se usa el trayecto del viaje; opcionalmente se reemplaza por la ruta actual del conductor (el backend recalcula distancia y duración).
   const [useCurrentRoute, setUseCurrentRoute] = useState(false);
-  const route = editingTrip && !useCurrentRoute ? routeFromTrip(editingTrip) : savedRoute;
+  const baseRoute = editingTrip && !useCurrentRoute ? routeFromTrip(editingTrip) : savedRoute;
+  // Publicar el regreso sin tocar la ruta habitual: se invierten salida, llegada y orden de los puntos.
+  const [reversed, setReversed] = useState(false);
+  const route = baseRoute && reversed && !isEditing ? invertirRuta(baseRoute) : baseRoute;
   const savedRouteDiffers =
     isEditing && !!savedRoute && (savedRoute.meetingPoints || []).length > 0 &&
     (savedRoute.origin.lat !== editingTrip!.origin.lat || savedRoute.origin.lng !== editingTrip!.origin.lng ||
       savedRoute.destination.lat !== editingTrip!.destination.lat || savedRoute.destination.lng !== editingTrip!.destination.lng);
 
   // Vehículo registrado en el backend (fuente única: GET /api/me/vehiculos)
-  const [vehicle, setVehicle] = useState<ApiVehicleDTO | null>(null);
+  const [vehicles, setVehicles] = useState<ApiVehicleDTO[]>([]);
+  const [vehicleId, setVehicleId] = useState<string | null>(null);
+  const [choosingVehicle, setChoosingVehicle] = useState(false);
+  const vehicle = vehicles.find((v) => v.id === vehicleId) ?? null;
   const [loadingVehicle, setLoadingVehicle] = useState(true);
+  const editingPlates = editingTrip?.vehicle.plates ?? null;
   const maxSeats = vehicle?.maxSeats ?? 1;
 
   const [dateOption, setDateOption] = useState<'today' | 'tomorrow' | 'custom'>(isEditing ? 'custom' : 'today');
@@ -119,8 +138,11 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
     getMyVehicles()
       .then((list) => {
         if (cancelled) return;
-        const v = list[0] ?? null;
-        setVehicle(v);
+        setVehicles(list);
+        // En edición, el vehículo del viaje (por placas); si no, el primero.
+        const delViaje = editingPlates ? list.find((x) => x.plates === editingPlates) : undefined;
+        const v = delViaje ?? list[0] ?? null;
+        setVehicleId(v?.id ?? null);
         if (v) setSeats((s) => Math.min(Math.max(1, s), v.maxSeats) || 1);
       })
       .catch((err) => !cancelled && setErrorMsg(errorMessage(err)))
@@ -128,7 +150,7 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [editingPlates]);
 
   // Fecha seleccionada (AAAA-MM-DD en hora local del dispositivo)
   const getSelectedIsoDate = (): string => {
@@ -153,6 +175,21 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
     return Number.isNaN(d.getTime()) ? null : d;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- depende solo de la opción y la fecha escrita
   }, [dateOption, customDate]);
+
+  const chooseVehicle = (v: ApiVehicleDTO) => {
+    setVehicleId(v.id);
+    setSeats((s) => Math.min(Math.max(1, s), v.maxSeats) || 1);
+    setChoosingVehicle(false);
+  };
+
+  // ¿La hora elegida de hoy ya no cumple los 30 minutos? (el aviso solo se vuelve alerta entonces)
+  const tooSoon = (() => {
+    if (dateOption !== 'today' || !/^\d{2}:\d{2}$/.test(departureTime)) return false;
+    const [h, m] = departureTime.split(':').map(Number);
+    const d = new Date(nowTick);
+    d.setHours(h, m, 0, 0);
+    return d.getTime() < nowTick + 30 * 60_000;
+  })();
 
   const toggleMeetingPoint = (id: string) => {
     setSelectedPointIds((prev) => {
@@ -300,17 +337,19 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
   // Validación de requisitos previos
   const hasVehicle = loadingVehicle || !!vehicle;
   const hasRoute = !!route && (route.meetingPoints || []).length > 0;
-  const submitLabel = isEditing ? 'Guardar cambios' : 'Registrar Viaje';
+  const submitLabel = isEditing ? 'Guardar cambios' : 'Publicar viaje';
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Header subtitle={isEditing ? 'Editar viaje' : 'Registro de Viaje Compartido'} />
-
-      <View style={styles.body}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.8}>
+      <Header compact subtitle={isEditing ? 'Editar viaje' : 'Publicar viaje'} />
+      <View style={styles.navBar}>
+        <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.8} accessibilityRole="button">
           <MaterialCommunityIcons name="arrow-left" size={20} color={THEME.colors.primary} />
           <Text style={styles.backBtnText}>Volver</Text>
         </TouchableOpacity>
+      </View>
+
+      <View style={styles.body}>
 
         {/* Alertas de requisitos previos */}
         {!hasVehicle && (
@@ -319,14 +358,14 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
             <View style={styles.warningContent}>
               <Text style={styles.warningTitle}>Vehículo no registrado</Text>
               <Text style={styles.warningDesc}>
-                Para ofrecer viajes necesitas registrar los datos de tu automóvil y tu fotografía de conductor.
+                Para ofrecer viajes necesitas registrar tu automóvil.
               </Text>
               <TouchableOpacity
                 style={styles.warningActionBtn}
                 onPress={onGoToVehicleSetup}
                 activeOpacity={0.8}
               >
-                <Text style={styles.warningActionBtnText}>Registrar Vehículo y Foto</Text>
+                <Text style={styles.warningActionBtnText}>Registrar vehículo</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -345,7 +384,7 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
                 onPress={onGoToRouteSetup}
                 activeOpacity={0.8}
               >
-                <Text style={styles.warningActionBtnText}>Configurar Ruta en el Mapa</Text>
+                <Text style={styles.warningActionBtnText}>Configurar ruta</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -391,8 +430,34 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
           <View style={styles.sectionCard}>
             <View style={styles.cardHeaderRow}>
               <MaterialCommunityIcons name="routes" size={20} color={THEME.colors.primary} />
-              <Text style={styles.cardTitle}>Trayecto de la Ruta</Text>
+              <Text style={styles.cardTitle}>Trayecto</Text>
             </View>
+
+            {!isEditing && baseRoute ? (
+              <View style={styles.dirToggle} accessibilityRole="radiogroup">
+                {(['to_campus', 'from_campus'] as const).map((dir) => {
+                  const selected = route?.direction === dir;
+                  return (
+                    <TouchableOpacity
+                      key={dir}
+                      style={[styles.dirOption, selected && styles.dirOptionActive]}
+                      onPress={() => setReversed(dir !== baseRoute.direction)}
+                      activeOpacity={0.8}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                    >
+                      <MaterialCommunityIcons name={dir === 'to_campus' ? 'school' : 'home'} size={16} color={selected ? THEME.colors.primary : THEME.colors.textSecondary} />
+                      <Text style={[styles.dirOptionText, selected && styles.dirOptionTextActive]}>
+                        {dir === 'to_campus' ? 'Hacia el Tec' : 'Desde el Tec'}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : null}
+            {reversed && !isEditing ? (
+              <Text style={styles.reversedNote}>Solo para este viaje; tu ruta habitual no cambia.</Text>
+            ) : null}
 
             <View style={styles.routeTraceBox}>
               <View style={styles.routePointRow}>
@@ -415,7 +480,7 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
             </View>
 
             {/* Puntos de encuentro activos */}
-            <Text style={styles.subSectionTitle}>Puntos de encuentro para este viaje:</Text>
+            <Text style={styles.subSectionTitle}>Puntos de encuentro</Text>
             {route.meetingPoints && route.meetingPoints.length > 0 ? (
               route.meetingPoints.map((mp) => {
                 const isSelected = selectedPointIds.has(mp.id);
@@ -458,10 +523,51 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
           </View>
         )}
 
+        {vehicle ? (
+          <View style={styles.sectionCard}>
+            <View style={styles.cardHeaderRow}>
+              <MaterialCommunityIcons name="car-side" size={20} color={THEME.colors.primary} />
+              <Text style={styles.cardTitle}>Vehículo</Text>
+            </View>
+            <View style={styles.vehicleRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.vehicleName}>{vehicle.brand} {vehicle.model}{vehicle.year ? ` ${vehicle.year}` : ''}</Text>
+                <Text style={styles.vehicleMeta}>{vehicle.color} · Placas {vehicle.plates}</Text>
+              </View>
+              {vehicles.length > 1 && !isEditing ? (
+                <TouchableOpacity onPress={() => setChoosingVehicle((v) => !v)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Cambiar vehículo">
+                  <Text style={styles.changeLink}>{choosingVehicle ? 'Listo' : 'Cambiar'}</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            {choosingVehicle
+              ? vehicles.map((v) => {
+                const sel = v.id === vehicle.id;
+                return (
+                  <TouchableOpacity
+                    key={v.id}
+                    style={[styles.meetingPointRow, sel && styles.meetingPointRowActive]}
+                    onPress={() => chooseVehicle(v)}
+                    activeOpacity={0.8}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: sel }}
+                  >
+                    <MaterialCommunityIcons name={sel ? 'radiobox-marked' : 'radiobox-blank'} size={20} color={sel ? THEME.colors.primary : THEME.colors.textSecondary} />
+                    <View style={styles.meetingPointInfo}>
+                      <Text style={[styles.meetingPointName, sel && styles.meetingPointNameActive]}>{v.brand} {v.model}</Text>
+                      <Text style={styles.meetingPointDesc}>{v.color} · Placas {v.plates} · hasta {v.maxSeats} {v.maxSeats === 1 ? 'pasajero' : 'pasajeros'}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })
+              : null}
+          </View>
+        ) : null}
+
         <View style={styles.sectionCard}>
           <View style={styles.cardHeaderRow}>
             <MaterialCommunityIcons name="clock-outline" size={20} color={THEME.colors.primary} />
-            <Text style={styles.cardTitle}>Horario y Lugares</Text>
+            <Text style={styles.cardTitle}>Horario y lugares</Text>
           </View>
 
           <Text style={styles.inputGroupLabel}>Fecha del viaje</Text>
@@ -539,14 +645,16 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
             minDateTime={dateOption === 'today' ? new Date(nowTick + 30 * 60_000) : null}
           />
 
-          <View style={styles.rnNoticeBox}>
-            <MaterialCommunityIcons name="information-outline" size={16} color={THEME.colors.primary} />
-            <Text style={styles.rnNoticeText}>
-              Publica tu viaje con al menos 30 minutos de anticipación.
-            </Text>
-          </View>
+          {tooSoon ? (
+            <View style={styles.rnNoticeBox} accessibilityLiveRegion="polite">
+              <MaterialCommunityIcons name="alert-circle-outline" size={16} color={THEME.colors.error} />
+              <Text style={styles.rnNoticeText}>Elige una hora al menos 30 minutos después de ahora.</Text>
+            </View>
+          ) : (
+            <Text style={styles.rnHint}>Publica con al menos 30 minutos de anticipación.</Text>
+          )}
 
-          <Text style={styles.inputGroupLabel}>Lugares disponibles a ofrecer</Text>
+          <Text style={styles.inputGroupLabel}>Lugares para pasajeros</Text>
           <View style={styles.stepperContainer}>
             <TouchableOpacity
               style={[styles.stepperBtn, seats <= 1 && styles.stepperBtnDisabled]}
@@ -573,11 +681,11 @@ export const PublishTripScreen: React.FC<PublishTripScreenProps> = ({
           </View>
 
           <InputField
-            label="Comentarios o indicaciones para tus pasajeros (Opcional)"
+            label="Notas para tus pasajeros (opcional)"
             value={notes}
             onChangeText={setNotes}
             required={false}
-            placeholder="Ej. Llevar credencial del Tec a la mano, auto con cajuela libre."
+            placeholder="Ej. Trae tu credencial del Tec"
             iconName="card-text-outline"
           />
         </View>
@@ -671,11 +779,31 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  navBar: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: THEME.colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.border,
+  },
+  dirToggle: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  dirOption: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44,
+    borderRadius: THEME.borderRadius.md, borderWidth: 1, borderColor: THEME.colors.border, backgroundColor: THEME.colors.surface,
+  },
+  dirOptionActive: { borderColor: THEME.colors.primary, backgroundColor: THEME.colors.primarySoft },
+  dirOptionText: { fontSize: 14, fontWeight: '600', color: THEME.colors.textPrimary },
+  dirOptionTextActive: { color: THEME.colors.primary, fontWeight: '700' },
+  reversedNote: { fontSize: 13, color: THEME.colors.textSecondary, marginTop: -4, marginBottom: 12 },
+  vehicleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  vehicleName: { fontSize: 15, fontWeight: '700', color: THEME.colors.textPrimary },
+  vehicleMeta: { fontSize: 13, color: THEME.colors.textSecondary, marginTop: 2 },
+  changeLink: { fontSize: 14, fontWeight: '700', color: THEME.colors.primary },
+  rnHint: { fontSize: 12, color: THEME.colors.textSecondary, marginTop: -4, marginBottom: 14 },
   backBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 14,
     alignSelf: 'flex-start',
     paddingVertical: 4,
     paddingHorizontal: 8,
@@ -833,8 +961,8 @@ const styles = StyleSheet.create({
     color: THEME.colors.primary,
   },
   meetingPointDesc: {
-    fontSize: 11,
-    color: THEME.colors.textMuted,
+    fontSize: 12,
+    color: THEME.colors.textSecondary,
     marginTop: 1,
   },
   emptyPointsNotice: {
@@ -878,7 +1006,7 @@ const styles = StyleSheet.create({
   rnNoticeBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.colors.primarySoft,
+    backgroundColor: THEME.colors.errorBg,
     padding: 10,
     borderRadius: THEME.borderRadius.sm,
     gap: 8,
@@ -886,8 +1014,8 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   rnNoticeText: {
-    fontSize: 11,
-    color: THEME.colors.primary,
+    fontSize: 12,
+    color: THEME.colors.error,
     flex: 1,
     fontWeight: '600',
   },
