@@ -119,6 +119,9 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
   const [detailReturnTo, setDetailReturnTo] = useState<ActiveScreen>('passenger_search');
   const [currentRoute, setCurrentRoute] = useState<DriverRoute | null>(null);
   const [emergencyReturnTo, setEmergencyReturnTo] = useState<ActiveScreen | null>(null);
+  // Desde Seguridad > Reportar, Mis viajes abre en "Completados"; al salir vuelve a lo normal.
+  const [myTripsFilter, setMyTripsFilter] = useState<'finished' | null>(null);
+
   const [routeReturnTo, setRouteReturnTo] = useState<ActiveScreen>('home');
   // Última pestaña visitada: las subpantallas regresan a ella.
   const [lastTab, setLastTab] = useState<TabKey>('home');
@@ -154,6 +157,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
   };
 
   const navigate = (screen: ActiveScreen) => {
+    if (screen !== 'my_trips' && screen !== 'trip_detail') setMyTripsFilter(null);
     setActiveScreen(screen);
     const tab = SCREEN_TAB[screen];
     if (tab) setLastTab(tab);
@@ -179,6 +183,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
 
   /** Regresa a la pestaña desde la que se abrió la subpantalla. */
   const goHome = () => {
+    if (TAB_SCREEN[lastTab] !== 'my_trips') setMyTripsFilter(null);
     setActiveScreen(TAB_SCREEN[lastTab]);
     setSelectedTrip(null);
   };
@@ -397,7 +402,9 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
     return withTabs(
       'trips',
       <MyTripsScreen
+        key={myTripsFilter ?? 'default'}
         currentUser={user}
+        initialStatusFilter={myTripsFilter ?? undefined}
         onSelectTripDetail={(trip) => {
           setSelectedTrip(trip);
           setDetailReturnTo('my_trips');
@@ -419,7 +426,7 @@ export const AuthenticatedHomeScreen: React.FC<AuthenticatedHomeScreenProps> = (
         onOpenNotifications={openCenter}
         onOpenEmergencyContact={() => navigate('emergency_contact')}
         onOpenRatings={() => navigate('my_ratings')}
-        onOpenMyTrips={() => navigate('my_trips')}
+        onOpenMyTrips={() => { setMyTripsFilter('finished'); navigate('my_trips'); }}
         onOpenLive={(t) => openLive(t, 'safety')}
       />,
     );

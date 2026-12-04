@@ -3,7 +3,7 @@
  * emergencia, las calificaciones y cómo reportar a alguien (antes en el menú lateral).
  */
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Header } from '../components/Header';
 import { NotificationBell } from '../components/NotificationBell';
@@ -12,6 +12,7 @@ import { HubRow, HubSection } from '../components/nav/HubList';
 import { THEME } from '../constants/theme';
 import { getEmergencyContact, getMyReceivedRatings } from '../services/trustService';
 import { formatNumber } from '../utils/format';
+import { confirmAction, notify } from '../utils/notify';
 import type { EmergencyContact } from '../types/trust';
 import type { TripDTO, UserDTO } from '../types/api';
 
@@ -93,17 +94,28 @@ export const SafetyScreen: React.FC<Props> = ({
           <HubRow
             icon="flag-outline"
             title="Reportar a alguien"
-            sub="Abre el viaje en que coincidieron y usa Reportar en «Tu conductor» o «Tus pasajeros»."
+            sub="Elige el viaje y la persona en tus viajes completados."
             onPress={onOpenMyTrips}
           />
         </HubSection>
 
+        {/* El 911 a un toque (con confirmación), igual que en el viaje en vivo. */}
         <View style={styles.note}>
-          <MaterialCommunityIcons name="phone-alert-outline" size={20} color={THEME.colors.error} />
-          <Text style={styles.noteText}>
-            En una emergencia llama al <Text style={styles.noteStrong}>911</Text>. EcoRuta no sustituye a los servicios de
-            emergencia.
-          </Text>
+          <TouchableOpacity
+            style={styles.sosBtn}
+            onPress={() =>
+              confirmAction('Llamar al 911', 'Se abrirá la llamada a emergencias.', 'Llamar al 911', () => {
+                void Linking.openURL('tel:911').catch(() => notify('No se pudo abrir la llamada', 'Marca al 911 desde tu teléfono.'));
+              })
+            }
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Llamar al 911"
+          >
+            <MaterialCommunityIcons name="phone-alert" size={20} color={THEME.colors.textInverse} />
+            <Text style={styles.sosBtnText}>Llamar al 911</Text>
+          </TouchableOpacity>
+          <Text style={styles.noteText}>EcoRuta no sustituye a los servicios de emergencia.</Text>
         </View>
       </View>
     </ScrollView>
@@ -118,13 +130,16 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: '700', color: THEME.colors.textPrimary },
   lead: { fontSize: 14, color: THEME.colors.textSecondary, lineHeight: 20 },
   note: {
-    flexDirection: 'row',
     gap: 10,
-    alignItems: 'flex-start',
+    alignItems: 'stretch',
     padding: 14,
     borderRadius: THEME.borderRadius.lg,
     backgroundColor: THEME.colors.errorBg,
   },
-  noteText: { flex: 1, fontSize: 13, color: THEME.colors.textPrimary, lineHeight: 18 },
-  noteStrong: { fontWeight: '700' },
+  noteText: { fontSize: 13, color: THEME.colors.textSecondary, lineHeight: 18, textAlign: 'center' },
+  sosBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48,
+    borderRadius: THEME.borderRadius.md, backgroundColor: THEME.colors.error,
+  },
+  sosBtnText: { fontSize: 16, fontWeight: '700', color: THEME.colors.textInverse },
 });

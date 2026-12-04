@@ -34,6 +34,8 @@ import { confirmAction } from '../utils/notify';
 
 interface MyTripsScreenProps {
   currentUser: UserDTO;
+  /** Pestaña de estado con la que abre (desde Seguridad > Reportar: "Completados"). */
+  initialStatusFilter?: 'active' | 'finished';
   /** Sin onBack (pestaña Viajes de la barra inferior) no se muestra "Volver". */
   onBack?: () => void;
   onSelectTripDetail: (trip: TripDTO) => void;
@@ -49,6 +51,7 @@ type StatusFilter = 'active' | 'finished' | 'cancelled';
 
 export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
   currentUser,
+  initialStatusFilter,
   onBack,
   onSelectTripDetail,
   onGoToRequests,
@@ -59,7 +62,7 @@ export const MyTripsScreen: React.FC<MyTripsScreenProps> = ({
   const [roleMode, setRoleMode] = useState<RoleMode>('passenger');
   // Teléfonos angostos (iPhone SE, Android de 320–359 pt): textos y columnas más compactos.
   const narrow = useWindowDimensions().width < 360;
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialStatusFilter ?? 'active');
 
   const [driverTrips, setDriverTrips] = useState<MyTrips['asDriver']>([]);
   const [passengerTrips, setPassengerTrips] = useState<MyTrips['asPassenger']>([]);
