@@ -39,7 +39,7 @@ auth.post('/login', limites.login, h(async (req, res) => {
 
 auth.get('/verify-email', h(async (req, res) => {
   const r = await service.verificarCorreo(req.query.token);
-  res.status(r.ok ? 200 : 400).type('html').send(paginas.mensaje(r.titulo, r.texto, r.ok ? 'ok' : 'error'));
+  res.status(r.ok ? 200 : 400).type('html').send(paginas.mensajeConApp(r.titulo, r.texto, r.ok ? 'ok' : 'error'));
 }));
 
 auth.post('/resend-verification', limites.correos, h(async (req, res) => {

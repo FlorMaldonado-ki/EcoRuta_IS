@@ -332,7 +332,7 @@ export const TripDetailScreen: React.FC<TripDetailScreenProps> = ({
           <Text style={styles.seatsInfoText}>
             {isFull ? (
               <>
-                <Text style={styles.seatsNumber}>Lleno</Text> · los {trip.seatsTotal} lugares están ocupados
+                <Text style={styles.seatsNumber}>Lleno</Text> · {trip.seatsTotal === 1 ? 'su único lugar está ocupado' : `los ${trip.seatsTotal} lugares están ocupados`}
               </>
             ) : (
               <>

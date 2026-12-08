@@ -26,6 +26,8 @@ services:
         value: 8h
       - key: PUBLIC_API_URL         # p. ej. https://ecoruta-api.onrender.com
         sync: false
+      - key: WEB_APP_URL            # app web: botón "Abrir EcoRuta" del correo de verificación
+        value: https://ecoruta-escolar.hopto.org
       - key: CORS_ORIGINS
         value: ""
       - key: MAIL_DRIVER            # smtp en producción

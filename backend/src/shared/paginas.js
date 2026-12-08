@@ -4,6 +4,8 @@
  * navegador del celular, fuera de la app): verificación y nueva contraseña.
  * Sin JavaScript: compatibles con la CSP por defecto de helmet.
  */
+const env = require('../config/env');
+
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function pagina(titulo, cuerpo, tono = 'ok') {
@@ -20,6 +22,7 @@ function pagina(titulo, cuerpo, tono = 'ok') {
   p{line-height:1.5}
   label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
   input{width:100%;box-sizing:border-box;padding:12px;border:1.5px solid #d9d2c8;border-radius:10px;font-size:16px}
+  .btn{display:block;margin-top:18px;padding:13px;border-radius:10px;background:#6B1736;color:#fff;font-size:16px;font-weight:700;text-align:center;text-decoration:none}
   button{margin-top:18px;width:100%;padding:13px;border:0;border-radius:10px;background:#6B1736;color:#fff;font-size:16px;font-weight:700}
   small{color:#666}
   .err{background:#FEF3F2;color:#B42318;border-radius:10px;padding:10px 12px;font-size:14px}
@@ -29,6 +32,10 @@ function pagina(titulo, cuerpo, tono = 'ok') {
 
 module.exports = {
   mensaje: (titulo, texto, tono) => pagina(titulo, `<h1>${esc(titulo)}</h1><p>${esc(texto)}</p>`, tono),
+
+  /** Mensaje + botón "Abrir EcoRuta" a la app web (si WEB_APP_URL está configurada). */
+  mensajeConApp: (titulo, texto, tono) => pagina(titulo, `<h1>${esc(titulo)}</h1><p>${esc(texto)}</p>${
+    env.webAppUrl ? `<a class="btn" href="${esc(env.webAppUrl)}">Abrir EcoRuta</a>` : ''}`, tono),
 
   formularioContrasena: (token, error) =>
     pagina('Nueva contraseña', `<h1>Crea tu contraseña nueva</h1>

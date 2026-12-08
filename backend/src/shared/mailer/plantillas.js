@@ -1,5 +1,6 @@
 'use strict';
 /** Plantillas de correo (RF-02, RF-04, RNF-22: guinda y dorado). */
+const env = require('../../config/env');
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -16,6 +17,10 @@ function layout(titulo, cuerpoHtml) {
 const boton = (enlace, texto) =>
   `<p style="margin:24px 0"><a href="${esc(enlace)}" style="background:#6B1736;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold;display:inline-block">${esc(texto)}</a></p>
 <p style="font-size:12px;color:#777;word-break:break-all">Si el botón no funciona, copia este enlace en tu navegador:<br>${esc(enlace)}</p>`;
+
+/** Botón secundario (contorno) que abre la app web; vacío si no hay WEB_APP_URL. */
+const botonApp = (leyenda) => (!env.webAppUrl ? '' : `<p style="font-size:13px;margin:20px 0 8px;color:#555">${esc(leyenda)}</p>
+<p style="margin:0 0 8px"><a href="${esc(env.webAppUrl)}" style="border:2px solid #6B1736;color:#6B1736;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:bold;display:inline-block">Abrir EcoRuta</a></p>`);
 
 const FORMATO_FECHA = new Intl.DateTimeFormat('es-MX', {
   timeZone: 'America/Mexico_City', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit',
@@ -43,10 +48,10 @@ module.exports = {
   verificacion(nombre, enlace) {
     return {
       subject: 'Verifica tu correo · EcoRuta Escolar',
-      text: `Hola ${nombre}:\n\nConfirma tu correo institucional para activar tu cuenta de EcoRuta Escolar:\n${enlace}\n\nEl enlace vence en 24 horas.`,
+      text: `Hola ${nombre}:\n\nConfirma tu correo institucional para activar tu cuenta de EcoRuta Escolar:\n${enlace}\n\nEl enlace vence en 24 horas.${env.webAppUrl ? `\n\nDespués de verificar, entra a EcoRuta desde el navegador: ${env.webAppUrl}` : ''}`,
       html: layout('Confirma tu correo institucional', `<p>Hola ${esc(nombre)}:</p>
 <p>Gracias por registrarte. Confirma tu correo para activar tu cuenta y empezar a compartir viajes.</p>
-${boton(enlace, 'Verificar mi correo')}<p style="font-size:13px">El enlace vence en <b>24 horas</b>. Puedes pedir uno nuevo desde la app.</p>`),
+${boton(enlace, 'Verificar mi correo')}<p style="font-size:13px">El enlace vence en <b>24 horas</b>. Puedes pedir uno nuevo desde la app.</p>${botonApp('¿Ya verificaste? Entra a EcoRuta desde el navegador:')}`),
     };
   },
   recuperacion(nombre, enlace) {

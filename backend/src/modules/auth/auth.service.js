@@ -85,7 +85,7 @@ async function verificarCorreo(token) {
     return id;
   });
   if (usuarioId) {
-    return { ok: true, titulo: '¡Correo verificado!', texto: 'Tu cuenta de EcoRuta Escolar ya está activa. Vuelve a la app e inicia sesión.' };
+    return { ok: true, titulo: '¡Correo verificado!', texto: 'Tu cuenta de EcoRuta Escolar ya está activa. Inicia sesión en la app o ábrela en el navegador.' };
   }
   const { estado } = await repo.estadoToken(pool, hash, 'verificacion');
   const textos = {
