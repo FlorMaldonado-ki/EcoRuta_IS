@@ -15,8 +15,8 @@ const UPLOADS_DIR = path.join(__dirname, '..', '..', '..', 'uploads');
 const extension = (mime) => ({ 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg' }[mime] || 'bin');
 
 const local = {
-  async guardar(buffer, { carpeta, mime }) {
-    const key = `${carpeta}/${crypto.randomUUID()}.${extension(mime)}`;
+  async guardar(buffer, { carpeta, mime, nombre }) {
+    const key = `${carpeta}/${nombre || crypto.randomUUID()}.${extension(mime)}`;
     const destino = path.join(UPLOADS_DIR, key);
     await fs.mkdir(path.dirname(destino), { recursive: true });
     await fs.writeFile(destino, buffer);
@@ -37,31 +37,38 @@ const local = {
 };
 
 const cloudinary = {
-  /** URL firmada de entrega para un recurso "authenticated" (s--firma--). */
-  urlEntrega(key) {
-    const { cloudName, apiSecret } = env.storage.cloudinary;
-    const [tipoRecurso, ...resto] = key.split('/');
-    const publicId = resto.join('/');
-    const firma = crypto.createHash('sha1').update(publicId + apiSecret).digest('base64')
-      .replace(/\+/g, '-').replace(/\//g, '_').slice(0, 8);
-    return `https://res.cloudinary.com/${cloudName}/${tipoRecurso}/authenticated/s--${firma}--/${publicId}`;
-  },
+  /**
+   * Lee el archivo con la API privada de descarga (firmada con la API secret).
+   * La URL de entrega (urlEntrega) no sirve para PDF: Cloudinary responde 401
+   * "deny or ACL failure" a los recursos raw/PDF en cuentas gratuitas.
+   */
   async leer(key) {
-    const res = await fetch(this.urlEntrega(key));
-    return res.ok ? Buffer.from(await res.arrayBuffer()) : null;
+    const { cloudName, apiKey } = env.storage.cloudinary;
+    const [tipoRecurso, ...resto] = key.split('/');
+    const params = { public_id: resto.join('/'), timestamp: Math.floor(Date.now() / 1000), type: 'authenticated' };
+    const qs = new URLSearchParams({ ...params, api_key: apiKey, signature: this.firma(params) });
+    try {
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${tipoRecurso}/download?${qs}`);
+      if (res.ok) return Buffer.from(await res.arrayBuffer());
+      console.error(`[storage] Cloudinary no entregó ${key} (HTTP ${res.status} ${res.headers.get('x-cld-error') || ''})`);
+    } catch (err) {
+      console.error('[storage] error al leer de Cloudinary', key, err.message);
+    }
+    return null;
   },
   firma(params) {
     const base = Object.keys(params).sort().map((k) => `${k}=${params[k]}`).join('&');
     return crypto.createHash('sha1').update(base + env.storage.cloudinary.apiSecret).digest('hex');
   },
-  async guardar(buffer, { carpeta, mime }) {
+  async guardar(buffer, { carpeta, mime, nombre }) {
     const { cloudName, apiKey, apiSecret } = env.storage.cloudinary;
     if (!cloudName || !apiKey || !apiSecret) throw new Error('Faltan CLOUDINARY_* en las variables de entorno.');
     const params = {
       folder: `ecoruta/${carpeta}`,
-      public_id: crypto.randomUUID(),
+      public_id: nombre || crypto.randomUUID(),
       timestamp: Math.floor(Date.now() / 1000),
       type: 'authenticated', // no accesible por URL pública (RNF-12)
+      ...(nombre ? { overwrite: 'true' } : {}), // nombre fijo: se reemplaza, no se duplica
     };
     const form = new FormData();
     Object.entries(params).forEach(([k, v]) => form.append(k, String(v)));
@@ -113,7 +120,10 @@ async function verificarConfiguracion() {
 
 module.exports = {
   verificarConfiguracion,
-  /** @returns {Promise<string>} storage_key */
+  /**
+   * @param {{ carpeta: string, mime: string, nombre?: string }} opciones  nombre fijo opcional (si no, UUID)
+   * @returns {Promise<string>} storage_key
+   */
   guardar: (buffer, opciones) => driver.guardar(buffer, opciones),
   eliminar: (key) => driver.eliminar(key).catch((err) => console.error('[storage] no se pudo eliminar', key, err.message)),
   /** @returns {Promise<Buffer|null>} contenido del archivo o null si no existe */

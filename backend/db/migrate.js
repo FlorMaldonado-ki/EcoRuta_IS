@@ -124,6 +124,30 @@ async function estado() {
   }
 }
 
+/**
+ * Los documentos demo se insertan con una clave provisional "demo/<cuenta>.pdf".
+ * Aquí se sube db/seeds/documento-demo.pdf una vez por documento (storage_key es
+ * único) al almacenamiento configurado y se guarda la clave real, para que el
+ * administrador y cada cuenta demo puedan abrirlo. Nombre fijo: re-ejecutar el
+ * seed reemplaza los archivos en vez de duplicarlos.
+ */
+async function subirDocumentosDemo(client) {
+  const { rows } = await client.query("SELECT id, storage_key FROM documento_usuario WHERE storage_key LIKE 'demo/%'");
+  if (!rows.length) return;
+  try {
+    const storage = require('../src/shared/storage');
+    const pdf = fs.readFileSync(path.join(SEEDS_DIR, 'documento-demo.pdf'));
+    for (const doc of rows) {
+      const nombre = path.basename(doc.storage_key, '.pdf');
+      const key = await storage.guardar(pdf, { carpeta: 'demo', mime: 'application/pdf', nombre });
+      await client.query('UPDATE documento_usuario SET storage_key = $2, tamano_bytes = $3 WHERE id = $1', [doc.id, key, pdf.length]);
+    }
+    console.log(`→ PDF de demostración subido para ${rows.length} documento(s).`);
+  } catch (err) {
+    console.warn(`⚠ No se pudo subir el PDF de demostración (${err.message}); los documentos demo no se podrán abrir.`);
+  }
+}
+
 async function sembrar() {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('db:seed está bloqueado en producción.');
@@ -142,6 +166,7 @@ async function sembrar() {
         throw new Error(`${s.nombre}: ${err.message}`);
       }
     }
+    await subirDocumentosDemo(client);
   } finally {
     await client.end();
   }

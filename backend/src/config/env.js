@@ -21,6 +21,8 @@ const env = {
   jwtSecret: required('JWT_SECRET'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   publicApiUrl: (process.env.PUBLIC_API_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/+$/, ''),
+  // App web (Expo Web publicada): destino del botón "Abrir EcoRuta" en correos y páginas.
+  webAppUrl: (process.env.WEB_APP_URL || '').trim().replace(/\/+$/, ''),
   corsOrigins: (process.env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
   mail: {
     driver: process.env.MAIL_DRIVER || 'console',
